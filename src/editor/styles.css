@@ -1133,6 +1133,9 @@ label.field input[type='checkbox'] { width: 17px; min-height: 17px; padding: 0; 
 .slot.slot-widget { --category: var(--system); background: var(--selected-surface); color: var(--text); }
 .slot[aria-pressed='true'], .slot.drop { border-color: var(--accent); background: var(--selected-surface); }
 .slot[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--accent); }
+.slot.slot-widget[draggable='true'] { cursor: grab; }
+.slot.slot-widget[draggable='true']:active { cursor: grabbing; }
+.slot.drop-invalid { border-color: var(--warn); border-style: dashed; }
 
 #inspector {
   min-width: 0;
