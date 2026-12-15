@@ -60,3 +60,18 @@ test('media preview uses passive samples, expires stale readings and excludes pl
   media.record('spotify', { status: 'empty' });
   assert.deepEqual(media.snapshot().spotify, { status: 'empty' });
 });
+
+
+test('fixed pages keep authored editing shortcuts, persist the option and omit injected editing keys', () => {
+  const fixed = validateProfile({ grid, pages: [{ ...page, fixedGrid: true }] });
+  assert.equal(fixed.pages[0].fixedGrid, true);
+  const view = toView(fixed);
+  assert.equal(view.fixedGrid, true);
+  assert.equal(view.slots[0].id, cut.id);
+  assert.deepEqual(view.editingKeys, []);
+  assert.equal(validateProfile(JSON.parse(JSON.stringify(fixed))).pages[0].fixedGrid, true);
+  const automatic = validateProfile({ grid, pages: [page] });
+  assert.equal(toView(automatic).fixedGrid, false);
+  assert.equal(toView(automatic).slots[0], null);
+  assert.throws(() => validateProfile({ grid, pages: [{ ...page, fixedGrid: 'true' }] }), /fixedGrid must be true or false/);
+});

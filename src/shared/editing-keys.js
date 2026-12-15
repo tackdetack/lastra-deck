@@ -1,7 +1,7 @@
 'use strict';
 
 {
-  const { canPlace, cells, findPosition, keyLayout, groupWidgetPlacements } = typeof module === 'object'
+  const { canPlace, cells, findPosition, keyLayout, groupWidgetPlacements, projectPage } = typeof module === 'object'
     ? require('./widget-layout') : window.LastraWidgetLayout;
   const FIXED_EDITING_KEYS = Object.freeze([
     { id: 'edit:cut', label: 'Cut', icon: 'scissors' },
@@ -63,7 +63,20 @@
     });
   }
 
-  function projectEditingPage(grid, slots, widgets, portrait, largeKeys = false) {
+  // Fixed pages use the authored geometry verbatim: no packing, reflow, or
+  // injected editing keys. Empty cells remain empty on every display.
+  function projectFixedPage(grid, slots, widgets) {
+    const normal = grid.cols * grid.rows;
+    const authored = Array.from({ length: normal }, (_, index) => slots[index] ?? null);
+    const placement = projectPage(grid, authored, widgets, grid.cols);
+    return { ...grid, normal, editing: [], sheets: [{
+      keys: placement.keys.map(({ index, layout }) => ({ index: authored[index] ? index : null, layout })),
+      widgets: placement.widgets,
+    }] };
+  }
+
+  function projectEditingPage(grid, slots, widgets, portrait, largeKeys = false, fixedGrid = false) {
+    if (fixedGrid) return projectFixedPage(grid, slots, widgets);
     const surface = projectedGrid(grid, portrait, largeKeys);
     const size = surface.cols * surface.rows;
     const editing = FIXED_EDITING_KEYS.map(({ id }, offset) => ({ id,

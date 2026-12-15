@@ -7,7 +7,7 @@ const { projectEditingPage, projectShortcutPages } = require('../shared/editing-
 function describeLayoutView(view, page, portrait, largeKeys = false) {
   const { cols, rows, editing, sheets } = view.shortcutPack
     ? projectShortcutPages(view.grid, view.slots, portrait, largeKeys, view.shortcutPages)
-    : projectEditingPage(view.grid, view.slots, view.widgets, portrait, largeKeys);
+    : projectEditingPage(view.grid, view.slots, view.widgets, portrait, largeKeys, view.fixedGrid);
   return {
     page, orientation: portrait ? 'portrait' : 'landscape', grid: { cols, rows },
     editing,

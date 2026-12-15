@@ -8,8 +8,8 @@
 
   function renderBoard(canvas, profile, page, portrait, sheet = 0) {
     const grid = page.grid ?? profile.grid;
-    const slots = page.keys.map((key) => duplicateEditingKey(key, FIXED_EDITING_KEYS) ? null : key);
-    const projection = projectEditingPage(grid, slots, page.widgets ?? [], portrait);
+    const slots = page.keys.map((key) => !page.fixedGrid && duplicateEditingKey(key, FIXED_EDITING_KEYS) ? null : key);
+    const projection = projectEditingPage(grid, slots, page.widgets ?? [], portrait, false, page.fixedGrid);
     canvas.style.setProperty('--template-cols', projection.cols);
     canvas.style.setProperty('--template-rows', projection.rows);
     const tile = ({ column, row, cols, rows }, label, kind) => {

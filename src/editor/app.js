@@ -385,8 +385,9 @@ function switchPage(id) {
 }
 
 function gridResizePreview(grid, plan) {
-  const keys = plan.keys.map((key) => duplicateEditingKey(key, FIXED_EDITING_KEYS) ? null : key);
-  const { cols, rows, sheets, editing } = projectEditingPage(grid, keys, plan.widgets, false, largeKeys);
+  const fixedGrid = plan.page?.fixedGrid === true;
+  const keys = plan.keys.map((key) => !fixedGrid && duplicateEditingKey(key, FIXED_EDITING_KEYS) ? null : key);
+  const { cols, rows, sheets, editing } = projectEditingPage(grid, keys, plan.widgets, false, largeKeys, fixedGrid);
   const preview = node('div', 'grid-resize-preview');
   preview.setAttribute('aria-hidden', 'true');
   preview.style.setProperty('--preview-cols', cols);
@@ -429,7 +430,7 @@ function pageScreenUsage(page) {
     refresh() {
       const view = window.LastraDeckView.toView(draft, { page });
       for (const { portrait, card, count, capacity, meter } of cards) {
-        const { normal, sheets } = projectEditingPage(view.grid, view.slots, view.widgets, portrait, largeKeys);
+        const { normal, sheets } = projectEditingPage(view.grid, view.slots, view.widgets, portrait, largeKeys, view.fixedGrid);
         const used = normal - sheets[0].keys.filter(({ index }) => index === null).length;
         card.toggleAttribute('data-overflow', sheets.length > 1);
         count.textContent = sheets.length === 1 ? '1 screen' : sheets.length + ' screens';
@@ -1266,7 +1267,14 @@ function renderPage() {
     resize.refresh();
     screenUsage.refresh();
   };
-  gridSettings.append(node('summary', '', t('Page grid')), resize.dimensions, resize.details);
+  const layoutMode = select({ automatic: t('Automatic arrangement'), fixed: t('Fixed grid positions') },
+    page.fixedGrid ? 'fixed' : 'automatic', (value) => {
+      if (value === 'fixed') page.fixedGrid = true;
+      else delete page.fixedGrid;
+    });
+  const layoutHelp = node('p', 'muted', t('Fixed grid positions preserve empty slots and button locations. Automatic editing keys and Large Keys are disabled on fixed pages.'));
+  gridSettings.append(node('summary', '', t('Page grid')), field(t('Layout behavior'), layoutMode),
+    layoutHelp, resize.dimensions, resize.details);
   pageFields.replaceChildren(row, titleRule, gridSettings, screenUsage.usage, tools);
   screenUsage.refresh();
   renderSlots();

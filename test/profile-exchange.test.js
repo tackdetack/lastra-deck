@@ -136,3 +136,15 @@ test('profile exchange lists network programs and non-HTTPS links in full', () =
   assert.deepEqual(summary.dependencies.programs, [String.raw`\\attacker.invalid\share\payload.exe`]);
   assert.deepEqual(summary.dependencies.links, ['//attacker.invalid/share/doc.lnk', 'http://example.org']);
 });
+
+
+test('fixed grid settings survive exchange of both a profile and a page', () => {
+  const source = sample();
+  source.pages[0].fixedGrid = true;
+  for (const kind of ['profile', 'page']) {
+    const { bundle } = prepareExchange(kind, source, 'first');
+    const { item } = decodeExchange(encodeExchange(bundle).text).bundle;
+    assert.equal((kind === 'profile' ? item.pages[0] : item).fixedGrid, true);
+    assert.equal((kind === 'profile' ? item.pages[1] : {}).fixedGrid, undefined);
+  }
+});
