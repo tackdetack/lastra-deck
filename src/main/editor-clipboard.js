@@ -46,4 +46,8 @@ function decodeEditorClipboard(kind, text) {
   return validateItem(kind, data.item);
 }
 
-module.exports = { encodeEditorClipboard, decodeEditorClipboard };
+async function readEditorClipboard(kind, clipboard) {
+  return decodeEditorClipboard(kind, await clipboard.readText());
+}
+
+module.exports = { encodeEditorClipboard, decodeEditorClipboard, readEditorClipboard };
