@@ -34,6 +34,7 @@
     page = profile.pages[0], editingKeys = PREVIEW_EDITING_KEYS, foregroundExecutable = undefined, deduplicateEditing = true } = {}) {
     const grid = page.grid ?? profile.grid;
     const shortcutPack = Boolean(page.generated && page.pack);
+    const fixedGrid = page.fixedGrid === true && !shortcutPack;
     const resolver = createProfileKeys(profile);
     function effectiveKey(placement, owningPage) {
       try { return resolver.resolve(placement, owningPage); }
@@ -100,7 +101,7 @@
     const slots = Array.from({ length: slotCount }, (_, index) => {
       const key = effectiveKey(page.keys[index], page);
       return barHistory?.has(browserHistoryChord(key))
-        || (deduplicateEditing && duplicateEditingKey(key, editingKeys, { generated: page.generated, executable: foregroundExecutable }))
+        || (!fixedGrid && deduplicateEditing && duplicateEditingKey(key, editingKeys, { generated: page.generated, executable: foregroundExecutable }))
         ? null : surfaceKey(key);
     });
     const surfaceWidget = (widget) => widget.type === 'composition' ? { ...widget,
@@ -108,8 +109,9 @@
     return {
       name: profile.name, locale: profile.locale, grid, gestures: profile.gestures,
       ...(shortcutPack ? { shortcutPack } : {}),
+      fixedGrid,
       ...(page.shortcutPages ? { shortcutPages: page.shortcutPages } : {}),
-      slots, editingKeys: editingKeys.map((key) => surfaceKey(key)), widgets: (page.widgets ?? []).map(surfaceWidget), bar: {
+      slots, editingKeys: fixedGrid ? [] : editingKeys.map((key) => surfaceKey(key)), widgets: (page.widgets ?? []).map(surfaceWidget), bar: {
         keys: barSlots,
         widgets: (profile.bar?.widgets ?? []).map(surfaceWidget),
       },

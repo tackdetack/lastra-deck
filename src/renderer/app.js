@@ -510,7 +510,7 @@
   function gridSignature() {
     if (signedProfile !== profile) {
       signedProfile = profile;
-      profileSignature = JSON.stringify([window.LastraI18n.language, !api && profile.editorLayout, profile.shortcutPack, profile.shortcutPages, profile.grid, profile.slots,
+      profileSignature = JSON.stringify([window.LastraI18n.language, !api && profile.editorLayout, profile.shortcutPack, profile.shortcutPages, profile.fixedGrid, profile.grid, profile.slots,
         profile.widgets, profile.editingKeys, profile.gestures, profile.viewOnly, profile.page, profile.activity?.active]);
     }
     return profileSignature;
@@ -551,7 +551,7 @@
 
     const signature = gridSignature();
     const authoring = !api && profile.editorLayout;
-    const large = largeKeys && !authoring;
+    const large = largeKeys && !authoring && !profile.fixedGrid;
     keysEl.toggleAttribute('data-large-keys', large);
     if (gridLayout !== signature || gridPortrait !== portrait) {
       if (authoring) {
@@ -560,7 +560,7 @@
       } else if (profile.shortcutPack) {
         quickLayout = projectShortcutPages(profile.grid, profile.slots, portrait, large, profile.shortcutPages);
       } else {
-        quickLayout = projectEditingPage(profile.grid, profile.slots, profile.widgets ?? [], portrait, large);
+        quickLayout = projectEditingPage(profile.grid, profile.slots, profile.widgets ?? [], portrait, large, profile.fixedGrid);
       }
       gridLayout = signature;
       gridPortrait = portrait;

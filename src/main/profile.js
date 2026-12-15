@@ -380,6 +380,9 @@ function validateProfile(raw) {
     if (origin !== undefined && (!origin || typeof origin.pack !== 'string' || !VALID_ID.test(origin.pack)
         || typeof origin.source !== 'string' || !VALID_ID.test(origin.source)
         || !Number.isSafeInteger(origin.version) || origin.version < 1)) fail('Invalid page template version');
+    if (page.fixedGrid !== undefined && typeof page.fixedGrid !== 'boolean') {
+      fail(`page ${page.id}: fixedGrid must be true or false`);
+    }
     const pageGrid = page.grid === undefined ? grid : validateGrid(page.grid, `page ${page.id} grid`, grid);
     const variables = valueValidation(() => {
       const scope = resolver.pageScope(page);
@@ -397,6 +400,7 @@ function validateProfile(raw) {
       ...(title ? { windowTitle: title } : {}),
       ...(priority ? { priority } : {}),
       ...(page.grid !== undefined ? { grid: pageGrid } : {}),
+      ...(page.fixedGrid === true ? { fixedGrid: true } : {}),
       ...(variables.length ? { variables } : {}),
       keys,
       widgets: validateWidgets(page.widgets, pageGrid, `page ${page.id}`, keys),

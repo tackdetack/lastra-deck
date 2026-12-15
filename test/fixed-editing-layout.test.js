@@ -102,3 +102,41 @@ test('sparse and named pages compact regular shortcuts while keeping the same fi
     }
   }
 });
+
+
+test('fixed grids keep gaps, all original cells, and exact coordinates in both orientations', () => {
+  const grid = { cols: 8, rows: 3 };
+  const slots = Array.from({ length: 24 }, (_, index) =>
+    [0, 4, 7, 12, 17, 23].includes(index) ? { id: 'key-' + index } : null);
+  for (const portrait of [false, true]) {
+    for (const largeKeys of [false, true]) {
+      const view = projectEditingPage(grid, slots, [], portrait, largeKeys, true);
+      assert.deepEqual({ cols: view.cols, rows: view.rows, capacity: view.normal }, { ...grid, capacity: 24 });
+      assert.deepEqual(view.editing, []);
+      assert.equal(view.sheets.length, 1);
+      const keys = view.sheets[0].keys;
+      assert.equal(keys.length, 24);
+      assert.deepEqual(keys.map(({ index }) => index), slots.map((key, index) => key ? index : null));
+      assert.deepEqual(keys.map(({ layout }) => cells(layout, grid.cols)[0]), Array.from({ length: 24 }, (_, i) => i));
+    }
+  }
+  // Adding a button into a gap must not shift the existing buttons.
+  slots[2] = { id: 'added' };
+  const added = projectEditingPage(grid, slots, [], false, false, true);
+  assert.equal(added.sheets[0].keys[23].index, 23);
+  assert.equal(added.sheets[0].keys[4].index, 4);
+});
+
+test('fixed grids preserve spans and widgets without filling their covered cells', () => {
+  const grid = { cols: 8, rows: 3 };
+  const slots = [null, { id: 'wide', span: { cols: 2, rows: 1 } }, null, null, null, null, null, { id: 'right' }];
+  const widget = { id: 'widget', settings: { device: 'output' }, layout: { column: 5, row: 1, cols: 2, rows: 2 } };
+  const view = projectEditingPage(grid, slots, [widget], true, true, true);
+  const [sheet] = view.sheets;
+  assert.deepEqual(sheet.widgets, [widget]);
+  assert.deepEqual(sheet.keys.find(({ index }) => index === 1).layout, { column: 1, row: 0, cols: 2, rows: 1 });
+  assert.deepEqual(sheet.keys.find(({ index }) => index === 7).layout, { column: 7, row: 0, cols: 1, rows: 1 });
+  const occupied = [...sheet.keys, ...sheet.widgets].flatMap(({ layout }) => cells(layout, grid.cols));
+  assert.equal(occupied.length, 24);
+  assert.equal(new Set(occupied).size, 24);
+});

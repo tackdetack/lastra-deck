@@ -369,6 +369,8 @@ Activity profiles with the old system volume buttons in **Home** use the audio s
 
 Pages inherit the profile grid. Set a page's own `"grid": { "cols": 5, "rows": 2 }` to override it. The editor provides these controls under **Page grid**. A key can cover several cells from its anchor, for example with `"span": { "cols": 2, "rows": 1 }`. Leave the covered array entries as `null`. Widgets fit in the remaining cells. Use **Width in cells** and **Height in cells** to set a key's size in the editor.
 
+Under **Page settings → Page grid → Layout behavior**, select **Fixed grid positions** to keep buttons, empty cells and widgets in their authored positions. Fixed pages use the full authored grid, ignore Large Keys reflow, and omit the five automatically injected editing buttons. Other pages retain automatic arrangement. In JSON, set `"fixedGrid": true` on the page.
+
 `hold` and `double` are optional actions. Set `"confirm": { "mode": "prompt" }` for a confirmation dialog or `"confirm": { "mode": "hold", "holdMs": 850 }` for a key-specific hold of 250 to 3000 ms. Omit `holdMs` to use the profile duration. Existing `"confirm": true` keys also use the profile duration. A confirmed key cannot have `hold` or `double` actions. The optional `onBusy` field accepts `ignore` or `queue-one`. Use `icon` for a Lucide icon name or `image` for the path to a PNG, JPG, SVG, or WebP up to 2 MB. Available categories are `app`, `media`, `system`, and `meeting`. Add `"color": "#5b9df9"` to give a key its own color. [Lucide icon catalog](https://lucide.dev/icons)
 
 ### Action fields

@@ -184,3 +184,21 @@ test('a history archive failure does not block an editor save with a valid previ
   assert.equal(store.editorBackups().versions[0].name, 'Previous working profile');
   assert.match(store.editorBackups().warning, /Could not record profile history/);
 });
+
+
+test('stock migrations never remove or compact custom buttons on a fixed Home page', (t) => {
+  const { file, store } = temporaryProfile(t);
+  const defaultProfile = require(defaultFile);
+  const original = require('./fixtures/home-before-compaction.json');
+  const keys = Array(24).fill(null);
+  keys[2] = original.pages[0].keys.find((key) => key?.id === 'mic-teams');
+  keys[10] = original.pages[0].keys.find((key) => key?.id === 'volume-down');
+  keys[23] = defaultProfile.pages[0].keys[0];
+  const pages = [{ id: 'home', name: 'Main', fixedGrid: true, keys }];
+  const before = JSON.stringify({ ...defaultProfile, pages });
+  fs.writeFileSync(file, before);
+  const page = store.load({ upgradeStock: true }).pages[0];
+  assert.equal(page.fixedGrid, true);
+  assert.deepEqual(page.keys.map((key) => key?.id ?? null), keys.map((key) => key?.id ?? null));
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+});

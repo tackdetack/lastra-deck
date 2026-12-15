@@ -39,7 +39,7 @@ const { declarePreviewScheme, servePreviewAssets } = require('./preview-protocol
 const { previewAudio, previewSensors, previewStats, previewObs, PreviewMedia } = require('./editor-preview-state');
 const { copyVisiblePage, panelDraftView } = require('./panel-preview-layout');
 const { sensorIds } = require('../shared/sensor-binding');
-const { decodeEditorClipboard, encodeEditorClipboard } = require('./editor-clipboard');
+const { readEditorClipboard, encodeEditorClipboard } = require('./editor-clipboard');
 const { encodeExchange, prepareExchange, suggestedName, readExchangeFile, writeExchangeFile } = require('./profile-exchange');
 const { readStreamDeckProfile } = require('./stream-deck-import');
 const { Pages, displayName, runPageAction } = require('./pages');
@@ -2460,7 +2460,7 @@ function registerIpc({windows,workspaces}) {
     return true;
   });
   edit('editor:copy', (kind, item) => clipboard.writeText(encodeEditorClipboard(kind, item)));
-  edit('editor:paste', (kind) => decodeEditorClipboard(kind, clipboard.readText()));
+  edit('editor:paste', (kind) => readEditorClipboard(kind, clipboard));
 
   let activePlayer;
   let peakAt = -Infinity;

@@ -59,7 +59,7 @@ function compactStockHome(text) {
 function retireHomeAppMicrophones(text) {
   const profile = JSON.parse(text.replace(/^\uFEFF/, ''));
   const home = profile?.pages?.find((page) => page.id === 'home');
-  if (!Array.isArray(home?.keys)) return null;
+  if (home?.fixedGrid === true || !Array.isArray(home?.keys)) return null;
   const retired = (key) => key?.action?.type === 'hotkey'
     && RETIRED_APP_MIC_KEYS.has(key.id)
     && RETIRED_APP_MIC_KEYS.get(key.id) === key.action.keys?.toLowerCase();
@@ -71,7 +71,7 @@ function retireHomeAppMicrophones(text) {
 function retireHomeVolumeKeys(text) {
   const profile = JSON.parse(text.replace(/^\uFEFF/, ''));
   const home = profile?.pages?.find((page) => page.id === 'home');
-  if (!Array.isArray(home?.keys)) return null;
+  if (home?.fixedGrid === true || !Array.isArray(home?.keys)) return null;
   const retired = (key) => key?.action?.type === 'media'
     && RETIRED_HOME_VOLUME_KEYS.has(key.id)
     && RETIRED_HOME_VOLUME_KEYS.get(key.id) === key.action.key?.toLowerCase();
