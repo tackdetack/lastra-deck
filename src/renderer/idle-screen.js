@@ -157,10 +157,11 @@
     function paint() {
       const locale = profile?.locale || 'en-GB';
       const seconds = settings?.showClockSeconds === true;
-      const key = `${locale}:${seconds}`;
+      const format = settings?.clockFormat ?? 'locale';
+      const key = `${locale}:${seconds}:${format}`;
       if (key !== formatterKey) {
         formatterKey = key;
-        const timeOptions = { hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}) };
+        const timeOptions = window.LastraAppearance.clockTimeOptions(format, seconds);
         try { clock = new Intl.DateTimeFormat(locale, timeOptions); }
         catch { clock = new Intl.DateTimeFormat('en-GB', timeOptions); }
         calendar = new Intl.DateTimeFormat(clock.resolvedOptions().locale, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -255,7 +256,7 @@
     });
     api.onObs?.((view) => { obs = view; });
     api.onWeather?.((snapshot) => {
-      weatherLine = snapshot?.label ? `${snapshot.temperature}° · ${window.LastraI18n.t(snapshot.label)}` : '';
+      weatherLine = snapshot?.label ? `${snapshot.temperature}°${snapshot.temperatureUnit === 'F' ? 'F' : 'C'} · ${window.LastraI18n.t(snapshot.label)}` : '';
       if (gate.idle) paint();
     });
     api.onDeckAppearance((appearance) => {

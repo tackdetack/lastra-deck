@@ -5,6 +5,9 @@ const { readJsonSettings, writeJsonSettings } = require('./json-settings-file');
 const { weatherLabel } = require('../shared/weather-scene');
 
 const rounded = (value) => Number.isFinite(value) ? Math.round(value) : null;
+const temperatureUnit = value => value === 'F' ? 'F' : 'C';
+const roundTemperature = (value, unit) => Number.isFinite(value)
+  ? Math.round(unit === 'F' ? value * 9 / 5 + 32 : value) : null;
 
 function sunTimes(rise, set) {
   if (!Number.isFinite(rise) || !Number.isFinite(set) || rise >= set) return null;
@@ -26,12 +29,12 @@ function normalizeLocation(value) {
   return { latitude, longitude };
 }
 
-function forecastLine(payload) {
+function forecastLine(payload, unit = 'C') {
   const current = payload?.current;
   const temperature = current?.temperature_2m;
   const code = current?.weather_code;
   if (!Number.isFinite(temperature) || !Number.isInteger(code)) throw new Error('The weather forecast is incomplete.');
-  return `${Math.round(temperature)}° · ${weatherLabel(code)}`;
+  return `${roundTemperature(temperature, unit)}°${temperatureUnit(unit)} · ${weatherLabel(code)}`;
 }
 
 async function readForecast(location, fetchImpl = globalThis.fetch) {
@@ -46,18 +49,19 @@ async function readForecast(location, fetchImpl = globalThis.fetch) {
   const response = await fetchImpl(url, { signal: AbortSignal.timeout(8_000) });
   if (!response.ok) throw new Error('The weather forecast is unavailable.');
   const body = await response.json();
-  const line = forecastLine(body);
+  const unit = temperatureUnit(location.temperatureUnit);
+  const line = forecastLine(body, unit);
   const { current, daily } = body;
   return {
     forecast: [0, 1, 2].flatMap(index => {
-      const high = rounded(daily?.temperature_2m_max?.[index]);
-      const low = rounded(daily?.temperature_2m_min?.[index]);
+      const high = roundTemperature(daily?.temperature_2m_max?.[index], unit);
+      const low = roundTemperature(daily?.temperature_2m_min?.[index], unit);
       const code = daily?.weather_code?.[index];
       return high == null || low == null ? [] : [{ index, high, low, label: Number.isInteger(code) ? weatherLabel(code) : '' }];
     }),
-    line, temperature: rounded(current.temperature_2m), code: current.weather_code, label: weatherLabel(current.weather_code),
-    low: rounded(daily?.temperature_2m_min?.[0]), high: rounded(daily?.temperature_2m_max?.[0]),
-    feelsLike: rounded(current.apparent_temperature), humidity: rounded(current.relative_humidity_2m),
+    line, temperature: roundTemperature(current.temperature_2m, unit), code: current.weather_code, label: weatherLabel(current.weather_code),
+    low: roundTemperature(daily?.temperature_2m_min?.[0], unit), high: roundTemperature(daily?.temperature_2m_max?.[0], unit),
+    feelsLike: roundTemperature(current.apparent_temperature, unit), humidity: rounded(current.relative_humidity_2m),
     wind: rounded(current.wind_speed_10m), windDirection: rounded(current.wind_direction_10m),
     pressure: rounded(current.pressure_msl), cloudCover: rounded(current.cloud_cover),
     isDay: current.is_day === 1 ? true : current.is_day === 0 ? false : undefined,
@@ -147,4 +151,4 @@ class WeatherMonitor {
   }
 }
 
-module.exports = { WeatherMonitor, forecastLine, normalizeLocation, readForecast, readSun, rounded, sunTimes, weatherLabel };
+module.exports = { WeatherMonitor, forecastLine, normalizeLocation, readForecast, readSun, rounded, roundTemperature, temperatureUnit, sunTimes, weatherLabel };

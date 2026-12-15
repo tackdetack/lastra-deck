@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Automation;
 
@@ -45,7 +47,7 @@ public static class LastraMeeting {
             case "disattiva videocamera": case "interrompi video": case "disattiva video": case "disattiva la videocamera": return "camera-off";
             case "start video": case "start my video": case "turn on camera": case "turn camera on":
             case "attiva videocamera": case "avvia video": case "attiva video": case "attiva la videocamera": return "camera-on";
-            case "leave": case "leave meeting": case "leave call": case "abbandona": case "abbandona riunione":
+            case "leave": case "leave meeting": case "leave call": case "hang up": case "end call": case "abbandona": case "abbandona riunione":
             case "abbandona la chiamata": case "lascia la riunione": case "lascia riunione": case "esci dalla chiamata": return "leave";
             default: return "";
         }
@@ -92,9 +94,47 @@ public static class LastraMeeting {
         return "sent";
     }
 
+    // The direct deck key does not require access to Windows notification contents.
+    // Bind it to the exact audio-answer/decline pair, not to a generic notification or a foreground chord.
+    public static string IncomingDirect(long hwnd,uint pid,string expected,string action) {
+        var handle=new IntPtr(hwnd);
+        if (!Matches(handle,pid,true)) return "";
+        var root=AutomationElement.FromHandle(handle);
+        if (root==null || root.Current.ProcessId!=(int)pid) return "";
+        var buttons=root.FindAll(TreeScope.Descendants,new AndCondition(
+            new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button),
+            new PropertyCondition(AutomationElement.IsEnabledProperty,true),
+            new PropertyCondition(AutomationElement.IsOffscreenProperty,false)));
+        var found=new Dictionary<string,AutomationElement>();
+        foreach (AutomationElement button in buttons) {
+            var role=RingRole(button.Current.Name);
+            if (role=="") continue;
+            if (found.ContainsKey(role)) return "";
+            found.Add(role,button);
+        }
+        if (!found.ContainsKey("answer") || !found.ContainsKey("decline") || !Matches(handle,pid,true)) return "";
+        // Runtime IDs identify the actual accessibility elements. Return only an opaque digest.
+        int[] answerId=found["answer"].GetRuntimeId(), declineId=found["decline"].GetRuntimeId();
+        if (answerId==null || answerId.Length==0 || declineId==null || declineId.Length==0) return "";
+        string stamp;
+        using (var hash=SHA256.Create()) {
+            string identity=hwnd.ToString()+":"+pid.ToString()+":"+String.Join(",",answerId)+":"+String.Join(",",declineId);
+            stamp="ring:"+BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(identity))).Replace("-","").ToLowerInvariant();
+        }
+        if (action=="ring") return stamp;
+        if (stamp!=expected || !found.ContainsKey(action)) return "";
+        var target=found[action];
+        object raw;
+        if (!target.TryGetCurrentPattern(InvokePattern.Pattern,out raw) || !Matches(handle,pid,true) ||
+            target.Current.IsOffscreen || !target.Current.IsEnabled || RingRole(target.Current.Name)!=action) return "";
+        ((InvokePattern)raw).Invoke();
+        return "sent";
+    }
+
     public static string RingRole(string name) {
-        switch ((name??"").Trim().ToLowerInvariant()) {
-            case "accept with audio": case "accetta con audio": return "answer";
+        string clean=Regex.Replace((name??"").Trim(),@"\s*\((Ctrl|Alt|Control)[^)]*\)$","",RegexOptions.IgnoreCase).Trim().ToLowerInvariant();
+        switch (clean) {
+            case "accept with audio": case "accept call with audio": case "answer with audio": case "accept audio call": case "accetta con audio": return "answer";
             case "decline call": case "rifiuta chiamata": case "rifiuta la chiamata": return "decline";
             default: return "";
         }

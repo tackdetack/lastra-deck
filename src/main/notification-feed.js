@@ -137,7 +137,7 @@ class NotificationFeed {
       this.ring=null;
       const match=row?.teams && visible(row) && await this.meeting.findTarget('ring',row.caller).catch(()=>null);
       const target=match?.target;
-      if (target && generation===this.generation && this.meeting.targetPresent(target) && this.valid() && visible(row)) {
+      if (target && generation===this.generation && this.meeting.targetPresent(target,true) && this.valid() && visible(row)) {
         this.ring=prior?.target.id===target.id && prior.key===row.key ? prior : {key:row.key,target,token:randomUUID()};
       }
     }
@@ -175,7 +175,7 @@ class NotificationFeed {
         const ring=this.ring;
         this.ring=null;
         if (!ring || ring.key!==id || token!==ring.token || !this.ringing().includes(row) ||
-            !this.meeting.targetPresent(ring.target)) throw Error('Call changed');
+            !this.meeting.targetPresent(ring.target,true)) throw Error('Call changed');
         const generation=this.generation;
         if (!await this.confirm(action,row.caller)) return {ok:true,cancelled:true};
         if (!this.valid() || generation!==this.generation) throw Error('Call changed');
@@ -183,7 +183,7 @@ class NotificationFeed {
         const calls=this.ringing();
         const match=await this.meeting.findTarget('ring',row.caller).catch(()=>null);
         if (!this.valid() || generation!==this.generation || calls.length!==1 || calls[0].key!==id ||
-            match?.target.id!==ring.target.id || !this.meeting.targetPresent(ring.target) ||
+            match?.target.id!==ring.target.id || !this.meeting.targetPresent(ring.target,true) ||
             await this.meeting.inspect(ring.target,action,row.caller)!=='sent') throw Error('Call changed');
         this.dismissed.add(id);
       } else throw Error('Notification changed');

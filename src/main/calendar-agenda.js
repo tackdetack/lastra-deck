@@ -19,7 +19,7 @@ function joinLink(input) {
     const { hostname: host, pathname } = url;
     if (host === 'meet.google.com' && /^\/[a-z]{3}-[a-z]{4}-[a-z]{3}\/?$/i.test(pathname)) return url.href;
     if ((host === 'teams.microsoft.com' || host === 'teams.cloud.microsoft') && /^\/l\/meetup-join\/[^/]+\/\d+\/?$/.test(pathname)) return url.href;
-    if (host === 'teams.live.com' && /^\/meet\/\d+\/?$/.test(pathname)) return url.href;
+    if (['teams.microsoft.com', 'teams.cloud.microsoft', 'teams.live.com'].includes(host) && /^\/meet\/\d+\/?$/.test(pathname)) return url.href;
     if ((host === 'zoom.us' || host.endsWith('.zoom.us')) && /^\/[jw]\/\d+\/?$/.test(pathname)) return url.href;
   } catch { /* Ignore a malformed meeting link. */ }
   return null;

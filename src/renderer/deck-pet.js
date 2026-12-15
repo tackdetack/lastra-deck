@@ -333,13 +333,14 @@
       }
       if (expanded) {
         weatherPlace.textContent = reading?.place || (usable ? t('Weather') : '');
-        weatherTemperature.textContent = usable ? `${reading.temperature}°` : '';
+        const unit = reading?.temperatureUnit === 'F' ? '°F' : '°C';
+        weatherTemperature.textContent = usable ? `${reading.temperature}${unit}` : '';
         weatherCondition.textContent = usable ? t(sceneLabel(kind) ?? reading.label) : t(reading?.error
           || (reading?.latitude != null ? 'Weather is loading…' : 'Add a latitude and longitude in Lastra Settings to show the weather.'));
         const measured = (value, unit) => Number.isFinite(value) ? `${value}${unit}` : '';
         const fields = !usable ? {} : {
-          range: [measured(reading.low, '°'), measured(reading.high, '°')].filter(Boolean).join(' / '),
-          feelsLike: measured(reading.feelsLike, '°'), humidity: measured(reading.humidity, '%'),
+          range: [measured(reading.low, unit), measured(reading.high, unit)].filter(Boolean).join(' / '),
+          feelsLike: measured(reading.feelsLike, unit), humidity: measured(reading.humidity, '%'),
           wind: [measured(reading.wind, ' km/h'), measured(reading.windDirection, '°')].filter(Boolean).join(' · '),
           pressure: measured(reading.pressure, ' hPa'), cloudCover: measured(reading.cloudCover, '%'),
           sunrise: formatSunTime(reading.sun?.sunrise), sunset: formatSunTime(reading.sun?.sunset),

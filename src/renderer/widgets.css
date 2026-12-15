@@ -422,3 +422,102 @@ button.widget-info-row:active { background: var(--panel-surface); }
   .spotify-layout { grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "meta" "controls"; gap: 2px; }
 }
 #app-view-widgets .widget-spotify { min-height: 170px; }
+
+/* The XENEON side panel is a touch surface: favor bigger controls over decorative detail. */
+#sidebar-widgets .widget-action {
+  min-height: 54px;
+  min-width: 0;
+  font-size: clamp(18px, 6cqw, 29px);
+  touch-action: manipulation;
+}
+#sidebar-widgets button.widget-info-row { min-height: 54px; padding-block: 6px; }
+#sidebar-widgets .widget-expandable { grid-template-columns: minmax(0, 1fr) 52px; }
+#sidebar-widgets .widget-expand { font-size: 34px; }
+#sidebar-widgets .widget-stack-tabs .widget-action { min-height: 44px; padding-inline: 5px; }
+/* Constrain the sizes to the card, not the screen, so one-cell cards and stacks stay usable. */
+#sidebar-widgets .widget-spotify .widget-actions {
+  --transport-size: clamp(24px, min(36cqh, 26cqw), 82px);
+  --transport-primary-size: clamp(30px, min(43cqh, 31cqw), 98px);
+  gap: clamp(2px, 2cqw, 14px);
+}
+#sidebar-widgets .widget-spotify .widget-action {
+  flex: 0 0 auto;
+  width: var(--transport-size);
+  height: var(--transport-size);
+  min-height: 0;
+  padding: 4px;
+  background: rgb(255 255 255 / .09);
+}
+#sidebar-widgets .widget-spotify .widget-action.spotify-play {
+  width: var(--transport-primary-size);
+  height: var(--transport-primary-size);
+  background: var(--spotify-green);
+}
+#sidebar-widgets .widget-spotify .widget-action svg {
+  width: 84%;
+  height: 84%;
+  max-width: 54px;
+  max-height: 54px;
+}
+/* Half-width cards use the full bottom row for transport rather than squeezing track text. */
+@container spotify-player (min-width: 295px) and (max-width: 619px) and (min-height: 110px) and (max-height: 219px) {
+  #sidebar-widgets .widget-spotify .spotify-layout {
+    grid-template: minmax(0, 1fr) auto auto / minmax(0, 26%) minmax(0, 1fr);
+    grid-template-areas: "art meta" "track track" "controls controls";
+    gap: 6px;
+  }
+}
+
+/* A touch-friendly appointment card, including a compact mode for shorter grid placements. */
+.widget-next-event {
+  justify-content: space-between;
+  container-type: size;
+  gap: 5px;
+}
+.widget-next-event .widget-header {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
+}
+.widget-next-event .event-timing {
+  font-size: clamp(12px, 3.2cqw, 18px);
+  color: var(--muted-text);
+  font-variant-numeric: tabular-nums;
+}
+.widget-next-event .event-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+  min-width: 0;
+  gap: 2px;
+}
+.widget-next-event .event-name {
+  font-size: clamp(15px, 4.8cqw, 26px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.widget-next-event .event-countdown {
+  font-size: clamp(16px, min(6.6cqw, 25cqh), 36px);
+  color: var(--app);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.widget-next-event .event-join {
+  flex: none;
+  min-height: clamp(28px, 25cqh, 64px);
+  width: 100%;
+  font-size: clamp(14px, 4.4cqw, 22px);
+  font-weight: 600;
+  color: var(--app);
+  touch-action: manipulation;
+}
+#sidebar-widgets .widget-next-event .event-join { min-height: clamp(34px, 28cqh, 64px); }
+@container (max-height: 90px) {
+  .widget-next-event .event-timing { display: none; }
+  .widget-next-event .event-join { min-height: 27px; }
+}

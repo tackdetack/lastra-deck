@@ -93,6 +93,7 @@ function parseCalendar(input, now) {
  * @property {() => number} [now]
  * @property {(input: string, now: number) => Promise<any>} [parse]
  * @property {Buffer} [key]
+ * @property {import('./outlook-calendar').OutlookCalendar} [outlook]
  */
 
 class DashboardAgenda {
@@ -100,8 +101,9 @@ class DashboardAgenda {
    * @param {string} file
    * @param {DashboardAgendaOptions} [options]
    */
-  constructor(file, { choose, open, now = Date.now, parse = parseCalendar, key = randomBytes(32) } = {}) {
+  constructor(file, { choose, open, now = Date.now, parse = parseCalendar, key = randomBytes(32), outlook } = {}) {
     this.file = file;
+    this.outlook = outlook;
     this.choose = choose;
     this.open = open;
     this.now = now;
@@ -148,6 +150,11 @@ class DashboardAgenda {
   }
 
   async snapshot() {
+    if (this.outlook?.selected()) return this.outlook.snapshot();
+    return this.localSnapshot();
+  }
+
+  async localSnapshot() {
     if (!this.source) return { status: this.sourceError ? 'invalid' : 'setup', selected: false, event: null };
     try {
       const sample = await this.sample();
@@ -196,6 +203,7 @@ class DashboardAgenda {
   }
 
   async forMeeting(app) {
+    if (this.outlook?.selected()) return this.outlook.forMeeting(app);
     if (!this.source) return null;
     const sample=await this.sample();
     const next=sample.schedule.next;
@@ -206,6 +214,10 @@ class DashboardAgenda {
   }
 
   async join(token, guard) {
+    if (this.outlook?.selected()) {
+      try { return await this.outlook.join(token, guard); }
+      catch { throw new AgendaError('unavailable', 'The Outlook calendar changed or is unavailable. Read the current event again.'); }
+    }
     const revision = this.revision;
     let sample;
     try { sample = await this.sample(); } catch { throw new AgendaError('unavailable', changed); }
@@ -230,7 +242,7 @@ class DashboardAgenda {
       if (type === 'pick') await this.pick(guard);
       if (type === 'clear') this.persist(null);
       if (type === 'join') { await this.join(command.token, guard); return { ok: true }; }
-      return { ok: true, state: await this.snapshot() };
+      return { ok: true, state: await (type === 'read' ? this.snapshot() : this.localSnapshot()) };
     } catch (error) {
       return { ok: false, message: error instanceof AgendaError ? error.message : 'The selected calendar file is unavailable.' };
     }

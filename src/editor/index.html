@@ -578,6 +578,7 @@
           <section class="deck-settings-card" data-settings-pane="Clock and idle" aria-labelledby="clock-settings-heading">
             <h3 id="clock-settings-heading" tabindex="-1">Clock and idle</h3>
             <div class="deck-settings-fields">
+              <label class="field">Clock format<select name="clockFormat"></select></label>
               <label class="field">Idle screen after<select name="idleScreenSeconds"></select></label>
               <label class="field">Night dimming<select name="screenDim"></select></label>
             </div>
@@ -624,6 +625,15 @@
           </div>
           <p id="settings-calendar-status" class="muted" role="status"></p>
         </section>
+        <section class="deck-settings-card" id="outlook-calendar-settings">
+          <h3 id="outlook-calendar-heading" tabindex="-1">Outlook calendar</h3>
+          <p class="muted">Connect a Microsoft 365 or Outlook.com calendar. Lastra reads upcoming events and meeting links without permission to edit your calendar or read mail.</p>
+          <label class="field">Microsoft application (client) ID<input id="outlook-client-id" maxlength="36" autocomplete="off" spellcheck="false" placeholder="00000000-0000-0000-0000-000000000000"></label>
+          <p class="muted">Register a desktop public client in Microsoft Entra with http://localhost as its redirect URI and delegated Calendars.ReadBasic permission. No client secret is needed.</p>
+          <div class="settings-actions"><button type="button" id="outlook-connect">Connect Outlook</button>
+            <button type="button" id="outlook-disconnect" disabled>Disconnect Outlook</button></div>
+          <p id="outlook-calendar-status" class="settings-status" role="status"></p>
+        </section>
       </section>
       <section id="feeds-settings-panel" data-settings-panel aria-labelledby="feeds-settings-heading" hidden>
         <div class="settings-page-heading"><h2 id="feeds-settings-heading" tabindex="-1">Feeds</h2><p>Configure the visible deck views, weather, and market data. Use Save feeds to apply changes.</p></div>
@@ -645,6 +655,10 @@
                 <label class="field">Weather API key<input id="feeds-weather-key" type="password" autocomplete="off"></label>
                 <button id="feeds-locate" type="button">Use current location</button>
               </div>
+              <label class="field">Temperature unit<select id="feeds-temperature-unit">
+                <option value="C">Celsius (°C)</option>
+                <option value="F">Fahrenheit (°F)</option>
+              </select></label>
               <div class="feeds-search">
                 <label class="field">City<input id="feeds-place-query" placeholder="Milan, Rome, New York" autocomplete="off"></label>
                 <ul id="feeds-place-results" class="feeds-results" hidden></ul>
@@ -1409,6 +1423,7 @@
   <script src="../renderer/obs-production.js"></script>
   <script src="overview.js"></script>
   <script src="desktop-settings.js"></script>
+  <script src="outlook-settings.js"></script>
   <script src="grid-resize.js"></script>
   <script src="../shared/asset-crop.js"></script>
   <script src="image-library.js"></script>

@@ -3,7 +3,7 @@
 
 const { VIEWS } = require('./deck-navigation');
 const { GROUPS } = require('./stats');
-const { DEFAULT_APPEARANCE, THEMES, TELEMETRY_READOUTS, READOUT_FORMATS, TELEMETRY_MAIN, MAIN_READINGS,
+const { DEFAULT_APPEARANCE, THEMES, CLOCK_FORMATS, TELEMETRY_READOUTS, READOUT_FORMATS, TELEMETRY_MAIN, MAIN_READINGS,
   validAppearanceSetting } = require('../shared/appearance');
 
 const SURFACE = 'deck';
@@ -50,6 +50,7 @@ const navigationOutput = {
       theme: { enum: Object.keys(THEMES) }, accent: { type: 'string', pattern: '^(?:#[0-9a-fA-F]{6})?$' },
       textScale: { type: 'integer' }, highContrast: { type: 'boolean' },
       largeKeys: { type: 'boolean' },
+      clockFormat: { enum: Object.keys(CLOCK_FORMATS) },
       showClockSeconds: { type: 'boolean' }, showPercentSigns: { type: 'boolean' },
       ...Object.fromEntries(Object.keys(TELEMETRY_READOUTS).map((setting) => [setting, { enum: Object.keys(READOUT_FORMATS) }])),
       ...Object.fromEntries(Object.keys(TELEMETRY_MAIN).map((setting) => [setting, { enum: Object.keys(MAIN_READINGS) }])),

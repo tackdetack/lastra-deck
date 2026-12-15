@@ -21,7 +21,7 @@ const reconnect = {
   'agent-access.json':'Agent clients', 'obs.json':'OBS', 'spotify.json':'Spotify',
   'github-checks.json':'GitHub', 'home-assistant.json':'Home Assistant', 'local-lights.json':'Local lights', 'feeds.json':'Weather and quotes',
   'prometheus.json':'Prometheus', 'syncthing.json':'Syncthing', 'widget-sources.json':'Widget connections',
-  'dashboard-agenda.json':'Calendar file', 'clipboard-pins.json':'Private clipboard pins',
+  'dashboard-agenda.json':'Calendar file', 'outlook-calendar.json':'Outlook calendar', 'clipboard-pins.json':'Private clipboard pins',
 };
 const reconnectLabels = new Set([...Object.values(reconnect),'Service URLs with query strings']);
 

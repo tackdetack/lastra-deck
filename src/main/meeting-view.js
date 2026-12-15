@@ -15,7 +15,9 @@ if (-not ('LastraMeeting' -as [type])) {
   )
 }
 if ($env:LASTRA_CALL_BACKGROUND -eq '1') {
-  if ($env:LASTRA_CALL_ACTION -in @('ring','answer','decline')) {
+  if ($env:LASTRA_CALL_ACTION -in @('ring-direct','answer-direct','decline-direct')) {
+    [LastraMeeting]::IncomingDirect([long]$env:LASTRA_CALL_HANDLE,[uint32]$env:LASTRA_CALL_PID,$env:LASTRA_CALL_PERSON,($env:LASTRA_CALL_ACTION -replace '-direct$',''))
+  } elseif ($env:LASTRA_CALL_ACTION -in @('ring','answer','decline')) {
     [LastraMeeting]::IncomingBackground([long]$env:LASTRA_CALL_HANDLE,[uint32]$env:LASTRA_CALL_PID,$env:LASTRA_CALL_PERSON,$env:LASTRA_CALL_ACTION)
   } else {
     [LastraMeeting]::InspectBackground([long]$env:LASTRA_CALL_HANDLE,[uint32]$env:LASTRA_CALL_PID,$env:LASTRA_CALL_ACTION)
@@ -38,17 +40,17 @@ class MeetingView {
     const target=this.foreground();
     return target?.windowId && target.pid && applications[this.app].includes(target.executable) ? {id:target.id,windowId:target.windowId,pid:target.pid}:null;
   }
-  targets() {
+  targets(incoming=false) {
     if (this.platform!=='win32' || !this.allowed()) return [];
     if (this.app!=='teams' || !this.teamsWindows) return [this.target()].filter(Boolean);
     try {
-      const candidates=this.teamsWindows().filter(target=>target.windowId && target.pid &&
+      const candidates=this.teamsWindows(incoming).filter(target=>target.windowId && target.pid &&
         applications.teams.includes(target.executable));
       return candidates.length>8?[]:candidates;
     } catch { return []; }
   }
-  targetPresent(target) {
-    return this.targets().some(candidate=>candidate.id===target.id && candidate.pid===target.pid && candidate.windowId===target.windowId);
+  targetPresent(target,incoming=false) {
+    return this.targets(incoming).some(candidate=>candidate.id===target.id && candidate.pid===target.pid && candidate.windowId===target.windowId);
   }
   validRoles(found) {
     return found.includes('leave') && found.every(role=>actions.has(role)) &&
@@ -57,17 +59,18 @@ class MeetingView {
   async findTarget(action='read',caller='') {
     const generation=this.generation;
     let match=null;
-    for (const target of this.targets()) {
+    const incoming=action==='ring' || action==='ring-direct';
+    for (const target of this.targets(incoming)) {
       if (generation!==this.generation || !this.allowed()) return null;
       let raw;
       try { raw=await this.inspect(target,action,caller); }
       catch { return null; } // An unresponsive candidate makes selection uncertain.
       const found=raw.split(',');
-      if (action==='ring'?raw!=='ring':!this.validRoles(found)) continue;
+      if (action==='ring-direct'?!/^ring:[a-f0-9]{64}$/.test(raw):action==='ring'?raw!=='ring':!this.validRoles(found)) continue;
       if (match) return null;
-      match={target,found};
+      match={target,found,...(action==='ring-direct'?{ringToken:raw}:{})};
     }
-    return match && generation===this.generation && this.targetPresent(match.target)?match:null;
+    return match && generation===this.generation && this.targetPresent(match.target,incoming)?match:null;
   }
   async inspect(target,action,caller='',background=this.app==='teams' && Boolean(this.teamsWindows)) {
     const controller=this.controller=new AbortController();
@@ -133,20 +136,22 @@ class MeetingView {
   }
   // Direct, user-initiated deck action. Re-discover the exact call rather than sending a hotkey to another app.
   async toggle(control,verify=()=>{}) {
-    if (this.app!=='teams' || this.busy || !this.allowed() || !['microphone','camera'].includes(control))
+    if (this.app!=='teams' || this.busy || !this.allowed() || !['microphone','camera','answer','decline','leave'].includes(control))
       throw Error('Teams meeting control unavailable');
     const generation=this.generation;
     this.busy=true;
     try {
-      const match=await this.findTarget();
-      if (!match) throw Error('No unique accessible Teams meeting was found');
-      const action=control==='microphone' ? (match.found.includes('mute')?'mute':'unmute') :
+      const incoming=control==='answer' || control==='decline';
+      const match=await this.findTarget(incoming?'ring-direct':'read');
+      if (!match) throw Error(incoming?'No unique accessible incoming Teams call was found':'No unique accessible Teams meeting was found');
+      const action=incoming?control+'-direct':control==='leave'?'leave':control==='microphone' ?
+        (match.found.includes('mute')?'mute':'unmute') :
         match.found.includes('camera-on')?'camera-on':match.found.includes('camera-off')?'camera-off':null;
       verify();
-      if (!action || generation!==this.generation || !this.allowed() || !this.targetPresent(match.target))
-        throw Error('Teams meeting changed or control is unavailable');
+      if (!action || generation!==this.generation || !this.allowed() || !this.targetPresent(match.target,incoming))
+        throw Error('Teams call changed or control is unavailable');
       this.current=this.challenge=null;
-      if (await this.inspect(match.target,action)!=='sent') throw Error('Teams meeting changed or control is unavailable');
+      if (await this.inspect(match.target,action,match.ringToken??'')!=='sent') throw Error('Teams call changed or control is unavailable');
       return 'Teams control sent';
     } finally {this.busy=false;}
   }

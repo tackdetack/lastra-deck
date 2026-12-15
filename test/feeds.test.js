@@ -72,10 +72,22 @@ test('feeds chooses a weather provider, keeps the API key out of the deck snapsh
   });
   assert.deepEqual(feeds.cycle(), ['keys', 'dashboard', 'stats', 'feeds']);
   const shown = await feeds.refresh();
-  assert.equal(shown.weather.line, '12° · Clear');
+  assert.equal(shown.weather.line, '12°C · Clear');
   assert.deepEqual([shown.weather.code, shown.weather.feelsLike, shown.weather.humidity, shown.weather.wind, shown.weather.windDirection,
     shown.weather.pressure, shown.weather.cloudCover, shown.weather.isDay, shown.weather.sun.sunrise],
   [0, 11, 76, 19, 225, 1013, 4, true, 18_000_000]);
+  const switched = feeds.setSettings({ weather: { ...feeds.settings().weather, temperatureUnit: 'F' } });
+  assert.equal(switched.weather.temperature, undefined, 'old Celsius reading is not labelled Fahrenheit');
+  const imperial = (await feeds.refresh()).weather;
+  assert.equal(imperial.line, '54°F · Clear');
+  assert.equal(imperial.temperatureUnit, 'F');
+  assert.deepEqual([imperial.temperature, imperial.low, imperial.high, imperial.feelsLike, imperial.wind], [54, 41, 59, 52, 19]);
+  assert.deepEqual(imperial.forecast.map(({ low, high }) => [low, high]), [[41, 59]]);
+  const restored = new Feeds(path.join(folder, 'feeds.json'));
+  assert.equal(restored.settings().weather.temperatureUnit, 'F');
+  const { portableFeeds } = require('../src/main/feeds');
+  assert.equal(portableFeeds({ weather: { temperatureUnit: 'F' } }).weather.temperatureUnit, 'F');
+  assert.equal(portableFeeds({ weather: {} }).weather.temperatureUnit, 'C');
   assert.equal(shown.quotes.rows[0].price, 271.5);
   assert.equal(shown.currencies.rows[0].rate, 1.08);
   assert.equal(JSON.stringify(shown).includes('secret-key'), false);
@@ -92,6 +104,12 @@ test('feeds chooses a weather provider, keeps the API key out of the deck snapsh
   assert.equal(JSON.stringify(saved).includes('secret-key'), false);
   const localForecast = (await feeds.refresh()).weather;
   assert.deepEqual([localForecast.code, localForecast.isDay, localForecast.wind, localForecast.timezoneOffset], [511, false, 14, 3600]);
+  assert.equal(localForecast.temperatureUnit, 'F');
+  assert.deepEqual([localForecast.temperature, localForecast.low, localForecast.high, localForecast.feelsLike], [40, 37, 46, 35]);
+  assert.equal(localForecast.line, '40°F · Rain');
+  const backToC = feeds.setSettings({ weather: { ...feeds.settings().weather, temperatureUnit: 'C' } });
+  assert.equal(backToC.weather.temperature, undefined);
+  assert.equal((await feeds.refresh()).weather.line, '4°C · Rain');
   assert.deepEqual(saved.quotes.symbols, ['AAPL.US']);
   assert.throws(() => feeds.setSettings({ quotes: { provider: 'finnhub', symbols: 'AAPL' } }), /Finnhub needs an API key/);
   const places = await feeds.searchPlaces('Milan');

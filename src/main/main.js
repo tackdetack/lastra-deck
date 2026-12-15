@@ -59,6 +59,7 @@ const { translate } = require('../shared/i18n');
 const { Soundboard } = require('./soundboard');
 const { SOUND_TYPES } = require('../shared/sounds');
 const { DashboardAgenda } = require('./dashboard-agenda');
+const { OutlookCalendar } = require('./outlook-calendar');
 const { DeckPageLists } = require('./deck-page-lists');
 const { ChoicePrompts } = require('./choice-prompts');
 const { DeckViewOnly, deckRequestAllowed, BLOCKED: VIEW_ONLY_BLOCKED } = require('./deck-view-only');
@@ -358,6 +359,7 @@ let extraMonitoring;
 let soundboard = null;
 let toolChoices = DEFAULT_CHOICES;
 let dashboardAgenda = null;
+let outlookCalendar = null;
 let widgetSources;
 let pageLists = null;
 let viewOnly = null;
@@ -1998,7 +2000,12 @@ function registerIpc({windows,workspaces}) {
     if (!['read', 'join'].includes(command?.type)) return { ok: false, message: 'Change the calendar in Lastra Settings.' };
     const selected = navigation.current;
     const deck = captureDeckGuard();
-    return dashboardAgenda.request(command, () => deck.sameOwner() && navigation.current === selected && selected.view === 'dashboard'
+    const profile = store.current;
+    const page = pages.current(profile);
+    const hasEventWidget = () => [ ...(page.widgets ?? []), ...(profile.bar?.widgets ?? []),
+      ...(profile.sidebar?.mode === 'widgets' ? profile.sidebar.widgets : []) ].some(widget => widget.type === 'next-event');
+    return dashboardAgenda.request(command, () => deck.sameOwner() && navigation.current === selected &&
+      (selected.view === 'dashboard' || (selected.view === 'keys' && store.current === profile && pages.current(profile).id === page.id && hasEventWidget()))
       && !deckSession.blocked && !deck.sessionChanged() && !deck.blocked());
   });
   const inEditor = (snapshot, owner = editorProfile) => {
@@ -2281,8 +2288,19 @@ function registerIpc({windows,workspaces}) {
   edit('editor:agenda:settings', async (type) => {
     if (!['read', 'pick', 'clear'].includes(type)) return { ok: false, message: 'Choose a calendar setting.' };
     const owner = editor;
-    const result = await dashboardAgenda.request({ type }, () => editor === owner && !owner.isDestroyed());
+    const result = type === 'read' ? { ok: true, state: await dashboardAgenda.localSnapshot() }
+      : await dashboardAgenda.request({ type }, () => editor === owner && !owner.isDestroyed());
     return result.ok ? { ok: true, selected: result.state?.selected === true, message: result.state?.message } : result;
+  });
+  edit('editor:outlook:settings', async (command) => {
+    if (!command || !['read', 'connect', 'disconnect'].includes(command.type) ||
+        Object.keys(command).some(key => key !== 'type' && !(command.type === 'connect' && key === 'clientId')))
+      return { ok: false, message: 'Choose an Outlook setting.' };
+    try {
+      const result = command.type === 'connect' ? await outlookCalendar.connect(command.clientId) :
+        command.type === 'disconnect' ? outlookCalendar.disconnect() : { ok: true };
+      return { ...result, state: outlookCalendar.settings() };
+    } catch { return { ok: false, message: 'Could not update the Outlook connection.' }; }
   });
   edit('editor:grafana:get', () => incidentTimeline.snapshot().dashboard ?? '');
   edit('editor:grafana:set', (url) => incidentTimeline.request({ type: 'configure', url }, (target) => shell.openExternal(target)));
@@ -2771,7 +2789,10 @@ async function start() {
   } });
   disposables.add('Pomodoro', () => pomodoro.close());
   power.on('pomodoro', 'resume', () => pomodoro.restoreClock());
+  outlookCalendar = new OutlookCalendar(userData, { storage: safeStorage, open: url => shell.openExternal(url) });
+  disposables.add('Outlook calendar', () => outlookCalendar.close());
   dashboardAgenda = new DashboardAgenda(path.join(userData, 'dashboard-agenda.json'), {
+    outlook: outlookCalendar,
     choose: async () => {
       const result = await dialog.showOpenDialog(editor, { title: 'Choose a local calendar file', properties: ['openFile'],
         filters: [{ name: 'iCalendar', extensions: ['ics'] }] });
@@ -3221,7 +3242,7 @@ async function start() {
   });
   meetings=Object.fromEntries(['teams','zoom','meet'].map(app=>['call-'+app,new MeetingView(app,{
     agenda:dashboardAgenda,foreground:()=>readForeground.context?.({fresh:true}),
-    teamsWindows:app==='teams'?()=>windows()?.meetingWindows?.()??[]:undefined,
+    teamsWindows:app==='teams'?(incoming)=>windows()?.meetingWindows?.(incoming)??[]:undefined,
     windowsMute:()=>readMacroState('microphones-muted'),
     allowed:()=>!deckSession.blocked && !viewOnly.enabled && !deckReveal.active && !pomodoro?.focusScreen &&
       (app==='teams' || navigation.current.view==='apps') && Boolean(win?.isVisible() && !win.isMinimized()),

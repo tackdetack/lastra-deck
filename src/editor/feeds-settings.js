@@ -15,6 +15,7 @@ window.bindLastraFeeds = function bindLastraFeeds(api) {
 
   const fields = {
     enabled: byId('feeds-enabled'), dashboard: byId('feeds-dashboard'), stats: byId('feeds-stats'),
+    temperatureUnit: byId('feeds-temperature-unit'),
     weatherProvider: byId('feeds-weather-provider'), weatherKey: byId('feeds-weather-key'),
     placeQuery: byId('feeds-place-query'), placeResults: byId('feeds-place-results'),
     quotesProvider: byId('feeds-quotes-provider'), quotesKey: byId('feeds-quotes-key'),
@@ -84,6 +85,7 @@ window.bindLastraFeeds = function bindLastraFeeds(api) {
     fields.dashboard.checked = settings.views.dashboard !== false;
     fields.stats.checked = settings.views.stats !== false;
     fields.weatherProvider.value = settings.weather.provider;
+    fields.temperatureUnit.value = settings.weather.temperatureUnit === 'F' ? 'F' : 'C';
     fields.weatherKey.value = '';
     fields.weatherKey.placeholder = settings.weather.hasKey ? t('Saved API key') : t('Only for OpenWeather');
     savedQuotesProvider = settings.quotes.provider || 'yahoo';
@@ -124,6 +126,7 @@ window.bindLastraFeeds = function bindLastraFeeds(api) {
     report('Saving Feeds…');
     const weather = {
       provider: fields.weatherProvider.value,
+      temperatureUnit: fields.temperatureUnit.value,
       latitude: place?.latitude ?? '',
       longitude: place?.longitude ?? '',
       place: place?.name ?? '',

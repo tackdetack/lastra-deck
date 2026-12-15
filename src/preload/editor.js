@@ -30,6 +30,7 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('lastraEditor', {
   getGrafanaSettings: () => ipcRenderer.invoke('editor:grafana:get'),
   setGrafanaSettings: (url) => ipcRenderer.invoke('editor:grafana:set', url),
   calendarSettings: (type) => ipcRenderer.invoke('editor:agenda:settings', type),
+  outlookSettings: (command) => ipcRenderer.invoke('editor:outlook:settings', command),
   steamLibrary: selected => ipcRenderer.invoke('editor:steam:library', selected),
   community: request=>ipcRenderer.invoke('editor:community',request),
   inspectPackage: (text, grants) => ipcRenderer.invoke('editor:package:inspect',text,grants),
