@@ -110,6 +110,7 @@
       name: profile.name, locale: profile.locale, grid, gestures: profile.gestures,
       ...(shortcutPack ? { shortcutPack } : {}),
       fixedGrid,
+      ...(profile.sidebar ? { sidebar: { mode: profile.sidebar.mode, widgets: profile.sidebar.widgets.map(surfaceWidget) } } : {}),
       ...(page.shortcutPages ? { shortcutPages: page.shortcutPages } : {}),
       slots, editingKeys: fixedGrid ? [] : editingKeys.map((key) => surfaceKey(key)), widgets: (page.widgets ?? []).map(surfaceWidget), bar: {
         keys: barSlots,

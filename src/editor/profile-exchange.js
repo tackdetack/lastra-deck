@@ -9,7 +9,7 @@ window.createProfileExchange = function createProfileExchange(dialog, api, planI
   const cancel = dialog.querySelector('[data-exchange-cancel]');
   const names = {
     launch: 'Launch program', open: 'Open link or file', workspace: 'Restore workspace', hotkey: 'Keyboard shortcut',
-    text: 'Type text', audio: 'Change audio', media: 'Control media', 'spotify-playback': 'Control Spotify',
+    text: 'Type text', audio: 'Change audio', media: 'Control media', 'spotify-playback': 'Control Spotify', 'teams-control': 'Control Microsoft Teams',
     'obs-scene': 'Set OBS scene', timer: 'Control a timer', sound: 'Play a sound', sequence: 'Run sequence', delay: 'Wait', 'wait-for': 'Wait for state', if: 'Conditional action',
   };
   const dependencies = {

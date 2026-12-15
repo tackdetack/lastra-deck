@@ -36,6 +36,9 @@
   const deck = document.getElementById('deck');
   const pageNav = document.getElementById('page-nav');
   const sidePanel = document.getElementById('panel');
+  const sidebar = document.getElementById('sidebar-widgets');
+  const telemetry = document.getElementById('telemetry');
+  let sidebarWidgets, sidebarSignature;
   const dashboard = document.getElementById('dashboard-panel');
   const stats = document.getElementById('stats-panel');
   const feedsPanel = document.getElementById('feeds-panel');
@@ -318,6 +321,8 @@
     const visible = deckIsVisible();
     pageWidgets?.setVisible(visible && !keysEl.hidden);
     barWidgets?.setVisible(visible && barIsVisible());
+    sidebarWidgets?.setVisible(visible && !sidebar.hidden && !sidePanel.hidden &&
+      !stage.hasAttribute('data-pet-expanded') && !sidePanel.matches('.app-mixer-open, .microphone-mixer-open'));
     updateLiveKeyVisibility();
   }
 
@@ -472,6 +477,22 @@
     pageWidgets = layout.widgets.length ? window.LastraWidgets.mount(keysEl, layout.widgets, scope) : null;
     renderedSheet = quickSheet;
     updateWidgetVisibility();
+  }
+
+  function renderSidebar(view) {
+    const custom = view.sidebar?.mode === 'widgets';
+    const instances = custom ? view.sidebar.widgets : [];
+    sidebar.hidden = !custom;
+    telemetry.hidden = custom;
+    const scope = JSON.stringify(['sidebar', view.activity?.active]);
+    const signature = JSON.stringify([scope, instances]);
+    if (signature !== sidebarSignature) {
+      sidebarSignature = signature;
+      sidebarWidgets?.destroy();
+      sidebarWidgets = instances.length ? window.LastraWidgets.mount(sidebar, instances, scope) : null;
+    }
+    updateWidgetVisibility();
+    updateTelemetryVisibility();
   }
 
   function renderWidgetBar(view, gestures) {
@@ -1517,6 +1538,7 @@
     const gestures = view.gestures ?? DEFAULT_GESTURES;
     stage.style.setProperty('--hold-ms', `${gestures.holdMs}ms`);
     stage.style.setProperty('--confirm-ms', `${gestures.confirmMs}ms`);
+    renderSidebar(view);
     renderWidgetBar(view, gestures);
     renderPageHeading();
     if (view.pageMatch) {
@@ -1719,7 +1741,7 @@
   const renderSensors = window.createTelemetry();
 
   function updateTelemetryVisibility() {
-    if (sidePanel.hidden || !deckIsVisible() || stage.hasAttribute('data-pet-expanded')) {
+    if (telemetry.hidden || sidePanel.hidden || !deckIsVisible() || stage.hasAttribute('data-pet-expanded') || sidePanel.matches('.app-mixer-open, .microphone-mixer-open')) {
       stopTelemetry?.();
       stopTelemetry = undefined;
     } else {
@@ -1737,6 +1759,7 @@
 
   document.addEventListener('visibilitychange', updateDeckVisibility);
   document.addEventListener('lastra:session-blocked', updateDeckVisibility);
+  new MutationObserver(updateDeckVisibility).observe(sidePanel, { attributeFilter: ['class', 'hidden'] });
   new MutationObserver(updateDeckVisibility).observe(stage, { attributeFilter: ['inert', 'data-desktop-revealed'] });
 
   // ------------------------------------------------------------ preview

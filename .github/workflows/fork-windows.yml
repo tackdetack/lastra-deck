@@ -28,7 +28,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run typecheck
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node --test test/fixed-editing-layout.test.js test/editor-preview-layout.test.js test/profile-exchange.test.js test/profile-backups.test.js test/interface-language.test.js test/mcp-layout-app.test.js
+          node --test test/fixed-editing-layout.test.js test/editor-preview-layout.test.js test/profile-exchange.test.js test/profile-backups.test.js test/interface-language.test.js test/mcp-layout-app.test.js test/widgets.test.js test/meeting-view.test.js test/notification-feed.test.js test/mcp-audio-extras.test.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Version fork and isolate update feed
         id: version

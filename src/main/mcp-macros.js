@@ -124,7 +124,7 @@ function editBehavior(profile, edit, issue) {
 function auditProvider(provider, path, environment, issue) {
   const status = environment.providers[provider];
   if (!status || status === 'unavailable' || status === 'stale') {
-    const name = { audio: 'Windows audio', media: 'Windows media', obs: 'OBS' }[provider];
+    const name = { audio: 'Windows audio', media: 'Windows media', obs: 'OBS', meeting: 'Microsoft Teams' }[provider];
     issue('warning', status ? `provider-${status}` : 'provider-unverified', path, status ? `${name} is ${status} in the supplied sample.`
       : `Verify ${name} availability before running this macro.`);
   }
@@ -172,7 +172,7 @@ function auditAction(action, path, options, result, issue) {
       if (action.else) auditAction(action.else, `${path}/else`, options, result, issue);
     }
   }
-  const provider = { audio: 'audio', 'obs-scene': 'obs', 'spotify-playback': 'media' }[action.type];
+  const provider = { audio: 'audio', 'obs-scene': 'obs', 'spotify-playback': 'media', 'teams-control': 'meeting' }[action.type];
   if (provider) auditProvider(provider, path, environment, issue);
   if (action.type === 'workspace' && (!environment.workspaceIds || !environment.workspaceIds.has(action.workspace))) {
     issue('warning', environment.workspaceIds ? 'missing-workspace' : 'workspace-unverified', path, environment.workspaceIds

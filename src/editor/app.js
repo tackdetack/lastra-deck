@@ -56,11 +56,12 @@ const openKeyTest = window.createLastraKeyTest(document.getElementById('key-test
 const openImageLibrary = window.createImageLibrary(document.getElementById('image-library'), api);
 const openTemplates = window.createTemplatePicker(document.getElementById('profile-templates'), api.profileTemplates, addTemplatePages);
 const widgetDialog = document.getElementById('widget-picker');
-const { BAR_GRID, catalog: widgetCatalog, cells: widgetCells, occupiedCells, canPlace, keyLayout, remapKeys, findPosition,
+const { BAR_GRID, SIDEBAR_GRID, SIDEBAR_WIDGET_TYPES, catalog: widgetCatalog, cells: widgetCells, occupiedCells, canPlace, keyLayout, remapKeys, findPosition,
   sameWidgetLayout, groupWidgetPlacements, widgetTabLabel } = window.LastraWidgetLayout;
 const { captureKeyGroup, placeKeyGroup, findKeyGroupPosition, keyGroupMoves, applyKeyAppearance } = window.LastraKeyGroups;
 const { FIXED_EDITING_KEYS, duplicateEditingKey, projectEditingPage } = window.LastraEditingKeys;
 const { planGridResize } = window.LastraGridResize;
+const { proposeWidgetDrop } = window.LastraPreviewLayout;
 const { shortcutRows, filterShortcutRows, withShortcutOverride, captureShortcut, shortcutGuardForAction,
   MAX_WEB_APP_MANIFESTS } = window.LastraShortcutLibrary;
 const { MAX_CONTROLS, linkedControl, controlFromKey, linkKey, detachKey,
@@ -121,6 +122,16 @@ window.bindLastraAppearance(api, (settings) => {
   stageSurface.dataset.lookBackdrop = window.LastraAppearance.plainLook(settings) ? 'plain' : settings.backdrop;
   if (largeKeys === settings.largeKeys) return;
   largeKeys = settings.largeKeys;
+  const sidePreview = document.querySelector('.stage-stats');
+  if (sidePreview && draft) {
+    const custom = draft.sidebar?.mode === 'widgets';
+    sidePreview.style.gridTemplateColumns = custom ? 'repeat(4, minmax(0, 1fr))' : '';
+    sidePreview.replaceChildren(...(custom ? groupWidgetPlacements(draft.sidebar.widgets).map(({ layout, members }) => {
+      const item = node('span', '', members.map(widget => t(widgetCatalog[widget.type]?.name ?? widget.type)).join(' / '));
+      if (layout) item.style.gridColumn = (layout.column + 1) + ' / span ' + layout.cols;
+      return item;
+    }) : ['CPU', 'RAM', 'GPU'].map(name => node('span', '', name))));
+  }
   refreshProfileGrid?.();
   refreshPageGrid?.();
 });
@@ -308,13 +319,15 @@ function currentGrid() {
 
 function showWidgets(surface, widgetId) {
   const bar = surface === 'bar';
-  const target = bar ? draft.bar : currentPage();
+  const sidebar = surface === 'sidebar';
+  const target = sidebar ? draft.sidebar : bar ? draft.bar : currentPage();
   editHistory.endGroup();
   openWidgetEditor({
-    title: bar ? t('Persistent bar widgets') : `${target.name} widgets`,
+    title: sidebar ? t('Right-side widgets') : bar ? t('Persistent bar widgets') : `${target.name} widgets`,
     compact: bar,
-    grid: bar ? BAR_GRID : currentGrid(),
-    keys: target.keys,
+    grid: sidebar ? SIDEBAR_GRID : bar ? BAR_GRID : currentGrid(),
+    allowedTypes: sidebar ? SIDEBAR_WIDGET_TYPES : undefined,
+    keys: target.keys ?? [],
     widgets: target.widgets ?? [],
     presets: draft.widgetPresets,
     readIcon: (name) => api.previewAsset('icon', name),
@@ -378,6 +391,8 @@ function coveringKey(index) {
 }
 
 function switchPage(id) {
+  dragSource = null;
+  clearSlotDrop();
   pageId = id;
   selected = 0;
   groupSelection = null;
@@ -623,6 +638,15 @@ function renderProfileSettings() {
       if (value) draft.shortcutLanguage = value;
       else delete draft.shortcutLanguage;
     })));
+  const sidebarMode = select({ telemetry: t('System telemetry'), widgets: t('Custom widgets') },
+    draft.sidebar?.mode ?? 'telemetry', (mode) => {
+      draft.sidebar = { mode, widgets: draft.sidebar?.widgets ?? [] };
+      renderProfileSettings();
+    });
+  const sidebarEdit = button(t('Edit right-side widgets'), () => showWidgets('sidebar'), { className: 'quiet' });
+  sidebarEdit.id = 'sidebar-widgets';
+  sidebarEdit.disabled = draft.sidebar?.mode !== 'widgets';
+  controls.push(field(t('Right-side panel'), sidebarMode), sidebarEdit);
   if (gestures.length) {
     const row = node('div', 'gesture-settings');
     const applyGestures = button(t('Apply gesture settings'), () => {
@@ -1547,6 +1571,66 @@ function addSlotIcon(control, name) {
   });
 }
 
+function clearSlotDrop() {
+  for (const control of slots.querySelectorAll('.drop, .drop-invalid')) {
+    control.classList.remove('drop', 'drop-invalid');
+  }
+}
+
+function bindSlotDrag(control, index, kind, keyDestination = false) {
+  control.draggable = Boolean(kind && !groupSelection);
+  if (kind) {
+    control.addEventListener('dragstart', (event) => {
+      if (groupSelection || busy) { event.preventDefault(); return; }
+      dragSource = { kind, index, page: currentPage() };
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', String(index));
+    });
+    control.addEventListener('dragend', () => {
+      dragSource = null;
+      clearSlotDrop();
+    });
+  }
+  const source = () => !groupSelection && !busy && dragSource?.page === currentPage()
+    && (dragSource.kind === 'widget' || keyDestination) ? dragSource : null;
+  control.addEventListener('dragover', (event) => {
+    const drag = source();
+    if (!drag) return;
+    event.preventDefault();
+    clearSlotDrop();
+    if (drag.kind === 'key') {
+      control.classList.add('drop');
+      return;
+    }
+    const grid = currentGrid();
+    const proposal = proposeWidgetDrop(drag.page, grid, drag.index, index);
+    event.dataTransfer.dropEffect = proposal?.valid ? 'move' : 'none';
+    if (!proposal?.valid) {
+      control.classList.add('drop-invalid');
+      return;
+    }
+    for (const cell of widgetCells(proposal.layout, grid.cols)) slots.children[cell]?.classList.add('drop');
+  });
+  control.addEventListener('dragleave', clearSlotDrop);
+  control.addEventListener('drop', (event) => {
+    const drag = source();
+    if (!drag) return;
+    event.preventDefault();
+    clearSlotDrop();
+    dragSource = null;
+    if (drag.kind === 'key') {
+      edit(() => moveKey(drag.index, index));
+      return;
+    }
+    const proposal = proposeWidgetDrop(drag.page, currentGrid(), drag.index, index);
+    if (!proposal?.valid) {
+      notice(t('Choose cells that fit without overlapping a key or widget.'), 'error');
+      return;
+    }
+    if (proposal.changed) applyPreviewLayout(drag.page, proposal);
+  });
+}
+
 function renderSlots() {
   const { cols, rows } = currentGrid();
   const page = currentPage();
@@ -1574,6 +1658,7 @@ function renderSlots() {
       if (groupSelection) control.setAttribute('aria-pressed', String(groupSelection.has(owner)));
       control.title = label;
       control.tabIndex = -1;
+      bindSlotDrag(control, index, null);
       return control;
     }
     const widget = widgetAt(index);
@@ -1587,6 +1672,8 @@ function renderSlots() {
       control.setAttribute('aria-pressed', String(!groupSelection && index === selected));
       control.disabled = Boolean(groupSelection);
       control.tabIndex = -1;
+      control.title = t('Move') + ' ' + name;
+      bindSlotDrag(control, index, 'widget');
       return control;
     }
     const key = page.keys[index];
@@ -1601,29 +1688,11 @@ function renderSlots() {
       el.style.setProperty('--key-color', key.color);
     }
     el.disabled = Boolean(groupSelection && !key);
-    el.draggable = Boolean(key && !groupSelection);
     el.setAttribute('aria-label', t(label ? 'Slot {number}, {label}' : 'Slot {number}, empty', { number: index + 1, label }));
     el.setAttribute('aria-pressed', String(groupSelection ? groupSelection.has(index) : index === selected));
     if (label) el.title = label;
     el.tabIndex = -1;
-    el.addEventListener('dragstart', (event) => {
-      dragSource = index;
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData('text/plain', String(index));
-    });
-    el.addEventListener('dragend', () => { dragSource = null; });
-    el.addEventListener('dragover', (event) => {
-      if (dragSource === null) return;
-      event.preventDefault();
-      el.classList.add('drop');
-    });
-    el.addEventListener('dragleave', () => el.classList.remove('drop'));
-    el.addEventListener('drop', (event) => {
-      event.preventDefault();
-      el.classList.remove('drop');
-      if (dragSource !== null) edit(() => moveKey(dragSource, index));
-      dragSource = null;
-    });
+    bindSlotDrag(el, index, key ? 'key' : null, true);
     return el;
   });
   const entry = buttons[selected]?.disabled ? buttons.find((control) => !control.disabled && !control.matches('.slot-key-span'))
@@ -1640,6 +1709,7 @@ function newAction(type) {
     case 'hotkey': return { type, keys: '' };
     case 'media': return { type, key: 'playpause' };
     case 'spotify-playback': return { type };
+    case 'teams-control': return { type, control: 'microphone' };
     case 'obs-scene': return { type, scene: '', bus: 'program' };
     case 'text': return { type, text: '' };
     case 'delay': return { type, ms: 150 };
@@ -1780,6 +1850,10 @@ function actionForm(title, action, replace, depth = 0, sequenceStep = false, ins
       break;
     case 'media': body.append(useValue('key', t('Key'), () => select(localizedOptions(mediaKeys), action.key, (value) => update('key', value)))); break;
     case 'spotify-playback': body.append(node('p', 'muted', 'Uses the Spotify desktop media session.')); break;
+    case 'teams-control':
+      body.append(field(t('Teams control'), select({ microphone: t('Toggle microphone'), camera: t('Toggle camera') }, action.control, value => update('control', value))),
+        node('p', 'muted', t('Controls a verified Teams meeting without sending a keyboard shortcut.')));
+      break;
     case 'obs-scene':
       body.append(actionField('scene', 'OBS scene name', { maxLength: 200 }),
         useValue('bus', t('Scene bus'), () => select({ program: 'Program (Studio Mode off)', preview: 'Preview (Studio Mode on)' },
@@ -2539,6 +2613,7 @@ function renderInspector() {
 function makeDraft(profile) {
   const { name, locale, shortcutLanguage, grid, gestures, pages, bar, webApps, shortcutOverrides, shortcutLayouts, widgetPresets } = profile;
   return { name, locale, shortcutLanguage, grid, gestures, pages, bar: { keys: [], widgets: [], ...bar },
+    ...(profile.sidebar ? { sidebar: profile.sidebar } : {}),
     controlBindings: profile.controlBindings ?? [],
     ...(profile.keyStyles ? {keyStyles:profile.keyStyles} : {}),
     macros: profile.macros ?? [],

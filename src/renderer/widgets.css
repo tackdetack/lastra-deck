@@ -350,3 +350,75 @@ button.widget-info-row:active { background: var(--panel-surface); }
   .widget-action { min-width: 0; }
   .widget-header { flex-wrap: wrap; }
 }
+
+/* Spotify: size-driven layout rather than a fixed artwork and button row. */
+.lastra-widget.widget-spotify {
+  container: spotify-player / size;
+  --spotify-green: #52df94;
+  background: linear-gradient(145deg, #23372e 0%, #17241f 44%, #101917 100%);
+  border-color: #3b5548;
+  color: #f5faf7;
+  --text: #f5faf7;
+  --muted-text: #b3c3b9;
+  padding: 8px;
+}
+.spotify-layout {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
+  grid-template-areas: "meta" "track" "controls";
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  gap: 5px;
+}
+.spotify-art {
+  grid-area: art;
+  position: relative;
+  display: none;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 9px;
+  background: linear-gradient(140deg, #416a53, #182c22);
+}
+.spotify-art-placeholder { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.2em; color: #b2d6c0; }
+.widget-spotify .spotify-art .widget-artwork { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.spotify-meta { grid-area: meta; min-width: 0; min-height: 0; overflow: hidden; align-self: center; }
+.widget-spotify .widget-title { font-size: clamp(12px, 5.5cqw, 28px); line-height: 1.15; letter-spacing: -.025em; }
+.widget-spotify .widget-source { color: var(--spotify-green); font-size: clamp(9px, 2.6cqw, 13px); font-weight: 650; margin-bottom: 3px; }
+.widget-spotify .widget-header { display: block; }
+.widget-spotify .widget-badge { color: #c4d8cd; display: block; overflow: hidden; text-overflow: ellipsis; }
+.widget-spotify .widget-badge[hidden] { display: none; }
+.widget-spotify .widget-list { padding: 0; margin: 3px 0 0; font-size: clamp(10px, 3.5cqw, 17px); }
+.widget-spotify .widget-list li:nth-child(n+2) { display: none; }
+.spotify-track { grid-area: track; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.spotify-track[hidden] { display: none; }
+.spotify-time { display: none; color: #b3c3b9; font-size: 11px; font-variant-numeric: tabular-nums; }
+.widget-spotify .spotify-track .widget-progress { display: block; min-width: 0; flex: 1; height: 4px; accent-color: var(--spotify-green); }
+.widget-spotify .widget-actions { grid-area: controls; justify-content: center; align-items: center; gap: clamp(2px, 2cqw, 10px); margin: 0; }
+.widget-spotify .widget-action { border: 0; background: transparent; color: #f5faf7; border-radius: 999px; flex: 0 1 48px; width: 100%; min-width: 0; height: clamp(28px, 18cqh, 48px); min-height: 0; padding: 4px; display: grid; place-items: center; }
+.widget-spotify .widget-action svg { width: 70%; height: 70%; max-width: 27px; }
+.widget-spotify .widget-action.spotify-play { background: var(--spotify-green); color: #0b2517; aspect-ratio: 1; flex: 0 0 auto; width: auto; height: clamp(32px, 23cqh, 54px); }
+.widget-spotify .widget-action:not(:disabled):active { filter: brightness(1.25); }
+@container spotify-player (min-width: 175px) and (min-height: 88px) {
+  .spotify-layout { grid-template: minmax(0, 1fr) auto auto / minmax(0, 32%) minmax(0, 1fr); grid-template-areas: "art meta" "track track" "controls controls"; }
+  .spotify-art { display: block; }
+}
+@container spotify-player (min-width: 295px) and (min-height: 70px) {
+  .spotify-layout { grid-template: minmax(0, 1fr) auto / minmax(0, 25%) minmax(0, 1fr) auto; grid-template-areas: "art meta controls" "art track track"; gap: 8px; }
+  .spotify-art { display: block; }
+  .spotify-time { display: block; }
+  .widget-spotify .widget-list li:nth-child(2) { display: block; }
+}
+@container spotify-player (min-height: 220px) and (min-width: 175px) {
+  .spotify-layout { grid-template: minmax(0, 1fr) auto auto auto / minmax(0, 1fr); grid-template-areas: "art" "meta" "track" "controls"; }
+  .spotify-art { display: block; width: 100%; }
+  .widget-spotify .widget-list li:nth-child(2) { display: block; }
+  .spotify-time { display: block; }
+}
+@container spotify-player (max-height: 75px) {
+  .widget-spotify .widget-source, .widget-spotify .widget-badge, .spotify-track { display: none; }
+  .spotify-layout { grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "meta" "controls"; gap: 2px; }
+}
+#app-view-widgets .widget-spotify { min-height: 170px; }

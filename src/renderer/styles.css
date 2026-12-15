@@ -857,7 +857,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--app); outli
 }
 
 #panel > #status { grid-area: 2 / 1; }
-#panel > #telemetry { grid-area: 3 / 1; }
+#panel > :is(#telemetry, #sidebar-widgets) { grid-area: 3 / 1; }
+#sidebar-widgets { --widget-cols: 4; grid-template-rows: minmax(0, 1fr); gap: 8px; min-height: 0; min-width: 0; }
+#panel > :is(#telemetry, #sidebar-widgets)[hidden] { display: none; }
 #panel > #mixer { grid-area: 4 / 1; }
 
 #push-to-talk {
@@ -884,7 +886,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--app); outli
 #push-to-talk[data-phase='fault'] { opacity: 1; }
 
 #panel:is(.app-mixer-open, .microphone-mixer-open) { grid-template-rows: auto minmax(0, 1fr); }
-#panel:is(.app-mixer-open, .microphone-mixer-open) > :is(#status, #telemetry, #mixer) { display: none; }
+#panel:is(.app-mixer-open, .microphone-mixer-open) > :is(#status, #telemetry, #sidebar-widgets, #mixer) { display: none; }
 
 .app-mixer {
   --app-mixer-row-size: 56px;

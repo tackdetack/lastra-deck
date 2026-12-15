@@ -23,7 +23,7 @@ const PROFILE_REQUIRED = 'Choose a Lastra profile or page JSON file.';
 const NO_CREDENTIALS = 'Remove credentials from the exchange data and configure them separately on the destination.';
 const TOO_LARGE = 'Lastra exchange files must be at most 16 MB.';
 const dependencyFor = Object.freeze({
-  audio: 'Windows audio', media: 'Windows media sessions', 'spotify-playback': 'Spotify desktop',
+  audio: 'Windows audio', media: 'Windows media sessions', 'spotify-playback': 'Spotify desktop', 'teams-control': 'Microsoft Teams',
   'obs-scene': 'OBS WebSocket',
 });
 const scopedProvider = Object.freeze({
@@ -143,7 +143,7 @@ function summarize(profile) {
     if (item.type === 'choose') item.choices?.forEach((choice) => action(choice.action));
     if (item.type === 'random') item.pool.forEach(action);
   }
-  for (const page of [...profile.pages, profile.bar]) {
+  for (const page of [...profile.pages, profile.bar, ...(profile.sidebar ? [{ keys: [], widgets: profile.sidebar.widgets }] : [])]) {
     for (const id of [...(page.apps ?? []), ...(page.appIds ?? [])]) applications.add(id);
     for (const widget of page.widgets) {
       widgets++;

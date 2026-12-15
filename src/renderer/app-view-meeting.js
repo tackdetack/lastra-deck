@@ -55,7 +55,8 @@
         box.append(actions);
         timer=setTimeout(()=>refresh(),4000);
       } else {
-        box.append(element('p','',t('Focus the call window, show the meeting controls and refresh.')));
+        box.append(element('p','',t('Make sure the call window is open and its meeting controls are visible, then refresh.')));
+        timer=setTimeout(()=>refresh(),4000);
       }
     }
     function hide() {version++;clearTimeout(timer);box.replaceChildren();void change({action:'stop'},true);}

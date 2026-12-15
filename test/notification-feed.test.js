@@ -15,7 +15,10 @@ function setup(t) {
   state.service=new NotificationFeed({supported:true,available:()=>state.visible,session:()=>state.session,
     confirmed:false,confirm:async action=>{state.review?.(action);return state.approved;},now:()=>state.now,
     read:async (_cache,request,signal)=>{state.reads.push(request);state.signal=signal;return state.read?state.read():state.result;},
-    changed:()=>badges.refresh(),meeting:{target:()=>state.target,inspect:async (target,action,name)=>{
+    changed:()=>badges.refresh(),meeting:{target:()=>state.target,
+      targetPresent:target=>target.id===state.target?.id,
+      findTarget:async ()=>!state.blocked && state.target?{target:state.target,found:['ring']}:null,
+      inspect:async (target,action,name)=>{
       if (action==='ring') return state.blocked?'':'ring';
       state.invokes.push({target,action,name});return 'sent';
     }}});

@@ -20,7 +20,7 @@ const REVIEW_TIMEOUT = 60_000;
 const REVIEW_FIELDS = {
   launch: ['target', 'args', 'cwd', 'reuseWindow'], open: ['target'], workspace: ['workspace'],
   hotkey: ['keys', 'targetApps'], text: ['text', 'targetApps', 'fromStep'], media: ['key'], audio: ['device', 'fade'],
-  'obs-scene': ['scene', 'bus'], 'spotify-playback': [], delay: ['ms'], 'wait-for': ['condition', 'expected', 'timeoutMs'],
+  'obs-scene': ['scene', 'bus'], 'spotify-playback': [], 'teams-control': ['control'], delay: ['ms'], 'wait-for': ['condition', 'expected', 'timeoutMs'],
   if: ['condition', 'expected'], sequence: ['parallel'], repeat: ['count', 'condition', 'expected', 'timeoutMs'], choose: ['prompt', 'timeoutMs', 'mode', 'items'],
   random: ['avoidRepeat'], timer: ['id', 'label', 'kind', 'durationMs', 'command'],
   sound: ['id', 'file', 'volume', 'output', 'again', 'command'],

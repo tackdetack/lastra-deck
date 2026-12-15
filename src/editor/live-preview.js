@@ -49,7 +49,9 @@ window.createLastraEditorPreview = function createLastraEditorPreview(details, {
     try {
       const widgets = active() ? activeView : page;
       const bar = active() ? activeView?.bar : profile?.bar;
-      const sensors = window.LastraSensorBinding.sensorIds([...(widgets?.widgets ?? []), ...(bar?.widgets ?? [])]);
+      const sidebar = active() ? activeView?.sidebar : profile?.sidebar;
+      const sensors = window.LastraSensorBinding.sensorIds([...(widgets?.widgets ?? []), ...(bar?.widgets ?? []),
+        ...(sidebar?.mode === 'widgets' ? sidebar.widgets : [])]);
       const result = await readLive(source.value, activeRevision, sensors);
       if (epoch !== liveEpoch) return;
       liveStatus.textContent = '';

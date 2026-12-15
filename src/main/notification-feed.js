@@ -130,13 +130,14 @@ class NotificationFeed {
     const calls=this.ringing();
     const visible=row=>!this.private || (this.reveal?.key===row.key && this.reveal.until>this.now());
     const row=calls.length===1 && calls[0];
-    const target=row?.teams && visible(row) && this.meeting.target();
+
     const generation=this.generation;
     if (!this.busy) {
       const prior=this.ring;
       this.ring=null;
-      if (target && await this.meeting.inspect(target,'ring',row.caller).catch(()=>'')==='ring' &&
-          generation===this.generation && target.id===this.meeting.target()?.id && this.valid() && visible(row)) {
+      const match=row?.teams && visible(row) && await this.meeting.findTarget('ring',row.caller).catch(()=>null);
+      const target=match?.target;
+      if (target && generation===this.generation && this.meeting.targetPresent(target) && this.valid() && visible(row)) {
         this.ring=prior?.target.id===target.id && prior.key===row.key ? prior : {key:row.key,target,token:randomUUID()};
       }
     }
@@ -174,14 +175,15 @@ class NotificationFeed {
         const ring=this.ring;
         this.ring=null;
         if (!ring || ring.key!==id || token!==ring.token || !this.ringing().includes(row) ||
-            ring.target.id!==this.meeting.target()?.id) throw Error('Call changed');
+            !this.meeting.targetPresent(ring.target)) throw Error('Call changed');
         const generation=this.generation;
         if (!await this.confirm(action,row.caller)) return {ok:true,cancelled:true};
         if (!this.valid() || generation!==this.generation) throw Error('Call changed');
         await this.refresh();
         const calls=this.ringing();
+        const match=await this.meeting.findTarget('ring',row.caller).catch(()=>null);
         if (!this.valid() || generation!==this.generation || calls.length!==1 || calls[0].key!==id ||
-            ring.target.id!==this.meeting.target()?.id ||
+            match?.target.id!==ring.target.id || !this.meeting.targetPresent(ring.target) ||
             await this.meeting.inspect(ring.target,action,row.caller)!=='sent') throw Error('Call changed');
         this.dismissed.add(id);
       } else throw Error('Notification changed');

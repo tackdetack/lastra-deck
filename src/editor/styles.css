@@ -1133,6 +1133,9 @@ label.field input[type='checkbox'] { width: 17px; min-height: 17px; padding: 0; 
 .slot.slot-widget { --category: var(--system); background: var(--selected-surface); color: var(--text); }
 .slot[aria-pressed='true'], .slot.drop { border-color: var(--accent); background: var(--selected-surface); }
 .slot[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--accent); }
+.slot.slot-widget[draggable='true'] { cursor: grab; }
+.slot.slot-widget[draggable='true']:active { cursor: grabbing; }
+.slot.drop-invalid { border-color: var(--warn); border-style: dashed; }
 
 #inspector {
   min-width: 0;
@@ -1734,6 +1737,7 @@ legend { padding: 0 5px; color: var(--ink); font-weight: 600; }
   .stage-sliders i + i { background: linear-gradient(90deg, var(--media) 78%, var(--track) 78%); }
 }
 
+
 /* Page, profile and preview settings share one accordion: opening one closes the others. */
 .canvas-details > summary, #live-preview > summary { font-size: .95rem; }
 
@@ -1765,3 +1769,6 @@ legend { padding: 0 5px; color: var(--ink); font-weight: 600; }
   .look-settings > :is(h3, .look-preview, p, .look-pair, label, [aria-labelledby="look-presets-heading"]) { grid-column: 1 / -1; }
   .look-preview { width: 100%; }
 }
+
+.widget-editor-preview.widget-spotify { height: 180px; }
+.widget-editor-preview.widget-spotify.widget-editor-bar { height: 100px; }

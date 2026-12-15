@@ -81,3 +81,29 @@ test('calendar links are scoped to the current app and a hidden view invalidates
   assert.deepEqual(events,['join']);
   assert.equal((await setup('zoom','zoom.exe').view.change({action:'join',token:'join'})).ok,false);
 });
+
+test('Teams controls resolve one verified background meeting while Chrome is foreground',async()=>{
+  const foreground={id:'chrome',executable:'chrome.exe',pid:1,windowId:1n};
+  const teams={id:'teams',executable:'ms-teams.exe',pid:44,windowId:12n};
+  let candidates=[teams],roles='leave,mute,camera-off';
+  const invoked=[];
+  const view=new MeetingView('teams',{foreground:()=>foreground,teamsWindows:()=>candidates,platform:'win32',
+    allowed:()=>true,windowsMute:()=>false,agenda:{forMeeting:async()=>null},worker:{async run(_script,{env}) {
+      assert.equal(env.LASTRA_CALL_BACKGROUND,'1');
+      if (env.LASTRA_CALL_ACTION==='read') return roles;
+      invoked.push([env.LASTRA_CALL_HANDLE,env.LASTRA_CALL_ACTION]);
+      return 'sent';
+    }}});
+  const data=await view.snapshot();
+  assert.equal(data.status,'ready');
+  assert.equal(data.camera,true);
+  assert.equal(view.agentState(),undefined);
+  assert.equal((await view.change({action:'camera-off',token:data.token})).ok,true);
+  await view.toggle('microphone');
+  assert.deepEqual(invoked,[['12','camera-off'],['12','mute']]);
+  candidates=[teams,{...teams,id:'teams2',windowId:13n}];
+  assert.equal((await view.snapshot()).status,'inactive');
+  await assert.rejects(view.toggle('camera'),/unique/);
+  candidates=[];
+  assert.equal((await view.snapshot()).status,'inactive');
+});

@@ -176,6 +176,11 @@
       cover.setAttribute('aria-hidden', 'true');
       summary.append(cover, credits.element);
       root.append(summary, time, controls);
+      if (type === 'spotify') {
+        const player = window.LastraWidgetComponents.spotifyLayout(root, header, root.querySelector('.widget-source'), summary, cover, credits.element, time, controls);
+        window.LastraWidgetComponents.spotifyIcon(controls.children[1], 'pause');
+        player.setTime(72000, 180000);
+      }
     } else {
       const value = stat();
       const temperature = settings.metric.endsWith('Temp');
@@ -262,7 +267,8 @@
 
     function renderLists() {
       const words = search.value.trim().toLowerCase().split(/\s+/);
-      const matching = Object.entries(catalog).filter(([, item]) =>
+      const matching = Object.entries(catalog).filter(([type, item]) =>
+        (!context.allowedTypes || context.allowedTypes.includes(type)) &&
         words.every((word) => `${item.name} ${item.provider} ${t(item.name)} ${t(item.provider)}`.toLowerCase().includes(word)));
       entries.replaceChildren(...matching.map(([type, item]) => {
         const entry = button(t(item.name), () => choose({ type, settings: defaultSettings(type) }, true), { className: 'quiet' });
@@ -271,7 +277,7 @@
         return entry;
       }));
       if (!matching.length) entries.append(element('p', 'muted', t('No matching widgets.')));
-      const saved = context.presets.filter(({ composition }) => words.every((word) => composition.name.toLowerCase().includes(word)));
+      const saved = (context.allowedTypes ? [] : context.presets).filter(({ composition }) => words.every((word) => composition.name.toLowerCase().includes(word)));
       presetsHeading.hidden = !saved.length;
       presets.replaceChildren(...saved.map((preset) => {
         const { id, composition, size } = preset;
@@ -322,7 +328,15 @@
       const settings = { ...widget.settings };
       const compose = type === 'composition' ? window.createCompositionEditor(settings.composition, context) : null;
       let sensor;
-      const updateSample = () => sample.replaceChildren(sampleCard(type, settings, context.compact, sensor));
+      const updateSample = () => {
+        const card = sampleCard(type, settings, context.compact, sensor);
+        if (type === 'spotify') {
+          const { cols, rows } = readLayout();
+          card.style.width = Math.min(330, Math.max(105, cols * 112)) + 'px';
+          card.style.height = Math.min(330, Math.max(88, rows * (context.compact ? 88 : 140))) + 'px';
+        }
+        sample.replaceChildren(card);
+      };
       const fields = Object.entries(metadata.fields).map(([key, schema]) => {
         if (type === 'decision' && key === 'options') {
           const input = element('textarea', '');
@@ -461,6 +475,9 @@
         }
       }
       form.addEventListener('input', () => { if (!apply.disabled) status.textContent = ''; });
+      if (type === 'spotify') placement.addEventListener('input', () => {
+        if (inputs.cols.validity.valid && inputs.rows.validity.valid) updateSample();
+      });
       form.addEventListener('submit', (event) => {
         event.preventDefault();
         if (apply.disabled) return;

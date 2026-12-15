@@ -2,6 +2,19 @@
 
 {
   const messages = Object.freeze({
+    "Right-side widgets": "Widget del pannello destro",
+    "System telemetry": "Telemetria di sistema",
+    "Custom widgets": "Widget personalizzati",
+    "Edit right-side widgets": "Modifica widget del pannello destro",
+    "Right-side panel": "Pannello destro",
+    "Teams control": "Controllo Teams",
+    "Toggle microphone": "Attiva o disattiva il microfono",
+    "Toggle camera": "Attiva o disattiva la videocamera",
+    "Controls a verified Teams meeting without sending a keyboard shortcut.": "Controlla una riunione Teams verificata senza inviare una scorciatoia da tastiera.",
+    "Make sure the call window is open and its meeting controls are visible, then refresh.": "Assicurati che la finestra della chiamata sia aperta e che i controlli della riunione siano visibili, quindi aggiorna.",
+    "Microsoft Teams meeting control": "Controllo riunione Microsoft Teams",
+    "Toggle the microphone or camera in a verified Teams meeting without switching apps.": "Attiva o disattiva il microfono o la videocamera in una riunione Teams verificata senza cambiare app.",
+    "Teams camera": "Videocamera Teams",
     "Generate new scenery: layout, plants, rocks, decorations and animals; lighting and graphics are kept": "Genera un nuovo paesaggio: disposizione, piante, rocce, arredi e animali; luce e grafica restano invariate",
     "Generate new scenery": "Genera nuovo paesaggio",
     "Generate new scenery (layout, plants, rocks, decorations and animals)": "Genera un nuovo paesaggio (disposizione, piante, rocce, arredi e animali)",

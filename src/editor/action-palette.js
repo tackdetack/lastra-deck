@@ -9,6 +9,7 @@
     { id: 'text', name: 'Type text', category: 'Keyboard', help: 'Enter text in the foreground app.', example: 'Meeting notes' },
     { id: 'media', name: 'Media key', category: 'Audio & media', help: 'Control playback or speaker volume.', example: 'Play / pause' },
     { id: 'spotify-playback', name: 'Spotify play or pause', category: 'Audio & media', help: 'Toggle the Spotify desktop session reported by Windows.', example: 'Spotify playback' },
+    { id: 'teams-control', name: 'Microsoft Teams meeting control', category: 'Audio & media', help: 'Toggle the microphone or camera in a verified Teams meeting without switching apps.', example: 'Teams camera' },
     { id: 'obs-scene', name: 'Select OBS scene', category: 'Audio & media', help: 'Select a scene on the configured OBS program or preview bus and wait for OBS to confirm it.', example: 'Change to Wide shot' },
     { id: 'sound', name: 'Play sound', category: 'Audio & media', help: 'Play an audio clip on a Windows output, or stop every clip.', example: 'Applause on the speakers' },
     { id: 'audio', name: 'Toggle device mute', category: 'Audio & media', help: 'Mute or unmute the speakers or microphones.', example: 'Microphone' },

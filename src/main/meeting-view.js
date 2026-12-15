@@ -14,7 +14,13 @@ if (-not ('LastraMeeting' -as [type])) {
     [Windows.Automation.ControlType].Assembly.Location
   )
 }
-if ($env:LASTRA_CALL_ACTION -in @('ring','answer','decline')) {
+if ($env:LASTRA_CALL_BACKGROUND -eq '1') {
+  if ($env:LASTRA_CALL_ACTION -in @('ring','answer','decline')) {
+    [LastraMeeting]::IncomingBackground([long]$env:LASTRA_CALL_HANDLE,[uint32]$env:LASTRA_CALL_PID,$env:LASTRA_CALL_PERSON,$env:LASTRA_CALL_ACTION)
+  } else {
+    [LastraMeeting]::InspectBackground([long]$env:LASTRA_CALL_HANDLE,[uint32]$env:LASTRA_CALL_PID,$env:LASTRA_CALL_ACTION)
+  }
+} elseif ($env:LASTRA_CALL_ACTION -in @('ring','answer','decline')) {
   [LastraMeeting]::Incoming([long]$env:LASTRA_CALL_HANDLE,[uint32]$env:LASTRA_CALL_PID,$env:LASTRA_CALL_PERSON,$env:LASTRA_CALL_ACTION)
 } else {
   [LastraMeeting]::Inspect([long]$env:LASTRA_CALL_HANDLE,[uint32]$env:LASTRA_CALL_PID,$env:LASTRA_CALL_APP,$env:LASTRA_CALL_ACTION)
@@ -22,9 +28,9 @@ if ($env:LASTRA_CALL_ACTION -in @('ring','answer','decline')) {
 `;
 
 class MeetingView {
-  constructor(app,{foreground,allowed,windowsMute,agenda,platform=process.platform,
+  constructor(app,{foreground,teamsWindows,allowed,windowsMute,agenda,platform=process.platform,
     worker=new PowerShellWorker({mta:true,idleMs:10000}),now=Date.now}) {
-    Object.assign(this,{app,foreground,allowed,windowsMute,agenda,platform,worker,now});
+    Object.assign(this,{app,foreground,teamsWindows,allowed,windowsMute,agenda,platform,worker,now});
     this.generation=0;
   }
   target() {
@@ -32,13 +38,44 @@ class MeetingView {
     const target=this.foreground();
     return target?.windowId && target.pid && applications[this.app].includes(target.executable) ? {id:target.id,windowId:target.windowId,pid:target.pid}:null;
   }
-  async inspect(target,action,caller='') {
+  targets() {
+    if (this.platform!=='win32' || !this.allowed()) return [];
+    if (this.app!=='teams' || !this.teamsWindows) return [this.target()].filter(Boolean);
+    try {
+      const candidates=this.teamsWindows().filter(target=>target.windowId && target.pid &&
+        applications.teams.includes(target.executable));
+      return candidates.length>8?[]:candidates;
+    } catch { return []; }
+  }
+  targetPresent(target) {
+    return this.targets().some(candidate=>candidate.id===target.id && candidate.pid===target.pid && candidate.windowId===target.windowId);
+  }
+  validRoles(found) {
+    return found.includes('leave') && found.every(role=>actions.has(role)) &&
+      found.includes('mute')!==found.includes('unmute') && !(found.includes('camera-on') && found.includes('camera-off'));
+  }
+  async findTarget(action='read',caller='') {
+    const generation=this.generation;
+    let match=null;
+    for (const target of this.targets()) {
+      if (generation!==this.generation || !this.allowed()) return null;
+      let raw;
+      try { raw=await this.inspect(target,action,caller); }
+      catch { return null; } // An unresponsive candidate makes selection uncertain.
+      const found=raw.split(',');
+      if (action==='ring'?raw!=='ring':!this.validRoles(found)) continue;
+      if (match) return null;
+      match={target,found};
+    }
+    return match && generation===this.generation && this.targetPresent(match.target)?match:null;
+  }
+  async inspect(target,action,caller='',background=this.app==='teams' && Boolean(this.teamsWindows)) {
     const controller=this.controller=new AbortController();
     try {
       const result=await this.worker.run(script,{timeout:2600,maxBuffer:160,signal:controller.signal,env:{
         LASTRA_CALL_SOURCE:path.join(__dirname,'meeting-controls.cs'),LASTRA_CALL_HANDLE:String(target.windowId),
         LASTRA_CALL_PID:String(target.pid),LASTRA_CALL_APP:this.app,LASTRA_CALL_ACTION:action,
-        LASTRA_CALL_PERSON:caller,
+        LASTRA_CALL_PERSON:caller,LASTRA_CALL_BACKGROUND:background?'1':'0',
       }});
       return result.trim();
     } finally {if (controller===this.controller) this.controller=null;}
@@ -58,14 +95,11 @@ class MeetingView {
       const event=await this.agenda.forMeeting(this.app).catch(()=>null);
       if (generation!==this.generation || !this.allowed()) return {status:'blocked'};
       const base={event,windowsMute:this.windowsMute()};
-      const target=this.target();
-      const raw=target?await this.inspect(target,'read').catch(()=>''):'';
+      const match=await this.findTarget();
       if (generation!==this.generation || !this.allowed()) return {status:'blocked'};
-      const found=raw.split(',');
       this.current=null;
-      if (!target || target.id!==this.target()?.id || !found.includes('leave') ||
-          !found.every(role=>actions.has(role)) || found.includes('mute')===found.includes('unmute') ||
-          (found.includes('camera-on') && found.includes('camera-off'))) return {...base,status:'inactive'};
+      if (!match) return {...base,status:'inactive'};
+      const {target,found}=match;
       const token=randomUUID();
       this.current={target,token,found,at:this.now()};
       return {...base,status:'ready',token,mute:found.includes('unmute'),
@@ -87,15 +121,34 @@ class MeetingView {
     const target=this.current.target;
     this.busy=true;
     try {
-      const fresh=(await this.inspect(target,'read')).split(',');
+      const fresh=(await this.inspect(target,'read','',false)).split(',');
       if (!fresh.includes(action) || !fresh.includes('leave') || !allowed() || this.agentState()?.id!==id ||
           fresh.slice().sort().join()!==this.current.found.slice().sort().join()) return false;
       this.current=null;
-      if (await this.inspect(target,action)!=='sent') return false;
+      if (await this.inspect(target,action,'',false)!=='sent') return false;
     } finally { this.busy=false; }
     if (!allowed()) return false;
     await this.snapshot();
     return allowed() && this.agentState()?.id===id;
+  }
+  // Direct, user-initiated deck action. Re-discover the exact call rather than sending a hotkey to another app.
+  async toggle(control,verify=()=>{}) {
+    if (this.app!=='teams' || this.busy || !this.allowed() || !['microphone','camera'].includes(control))
+      throw Error('Teams meeting control unavailable');
+    const generation=this.generation;
+    this.busy=true;
+    try {
+      const match=await this.findTarget();
+      if (!match) throw Error('No unique accessible Teams meeting was found');
+      const action=control==='microphone' ? (match.found.includes('mute')?'mute':'unmute') :
+        match.found.includes('camera-on')?'camera-on':match.found.includes('camera-off')?'camera-off':null;
+      verify();
+      if (!action || generation!==this.generation || !this.allowed() || !this.targetPresent(match.target))
+        throw Error('Teams meeting changed or control is unavailable');
+      this.current=this.challenge=null;
+      if (await this.inspect(match.target,action)!=='sent') throw Error('Teams meeting changed or control is unavailable');
+      return 'Teams control sent';
+    } finally {this.busy=false;}
   }
   async change(command) {
     const failed={ok:false};
@@ -112,7 +165,7 @@ class MeetingView {
         return {ok:true};
       }
       const state=this.current;
-      if (!state || state.token!==command.token || state.target.id!==this.target()?.id ||
+      if (!state || state.token!==command.token || !this.targetPresent(state.target) ||
           !state.found.includes(command.action) || this.now()-state.at>12000 || this.now()<state.at) return failed;
       if (['unmute','camera-on','leave'].includes(command.action)) {
         const prior=this.challenge;
@@ -122,6 +175,10 @@ class MeetingView {
           return {ok:true,confirm:this.challenge.confirm};
         }
         if (prior?.state!==state || prior.action!==command.action || prior.confirm!==command.confirm) return failed;
+      }
+      if (this.app==='teams' && this.teamsWindows) {
+        const match=await this.findTarget();
+        if (!match || match.target.id!==state.target.id || !match.found.includes(command.action) || !valid()) return failed;
       }
       this.current=this.challenge=null;
       const result=await this.inspect(state.target,command.action);

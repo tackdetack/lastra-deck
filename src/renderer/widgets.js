@@ -2,7 +2,7 @@
 
 {
   const { catalog, defaultSettings, groupWidgetPlacements, widgetTabLabel } = window.LastraWidgetLayout;
-  const { element, stat, badge, gauge, graph, progress, list, action, decisionCard } = window.LastraWidgetComponents;
+  const { element, stat, badge, gauge, graph, progress, list, action, decisionCard, spotifyLayout, spotifyIcon } = window.LastraWidgetComponents;
   const providers = window.LastraWidgetProviders;
   const mediaHelpers = window.LastraMediaHelpers;
   const { lastReading, readingClock } = window.LastraReadingTime;
@@ -176,6 +176,7 @@
     if (netflix) controls.append(action('Open saved Netflix titles', () => window.LastraAppViews?.open('netflix'), 'Titles'));
     summary.append(artwork, details.element);
     view.root.append(summary, timeline, controls);
+    const spotify = type === 'spotify' ? spotifyLayout(view.root, view.header, view.source, summary, artwork, details.element, timeline, controls) : null;
     let current = { status: 'loading' };
     let playCommand;
     let stop;
@@ -216,7 +217,10 @@
       const label = playing ? 'Pause' : 'Play';
       play.setAttribute('aria-label', label);
       play.title = label;
-      setText(play, playing ? 'Ⅱ' : '▶');
+      if (spotify) {
+        spotifyIcon(play, playing ? 'pause' : 'play');
+        spotify.setTime(position, snapshot.durationMs);
+      } else setText(play, playing ? 'Ⅱ' : '▶');
       previous.disabled = !ready || pending || !snapshot.canPrevious;
       play.disabled = !ready || pending || !playCommand;
       next.disabled = !ready || pending || !snapshot.canNext;
