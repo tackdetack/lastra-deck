@@ -3221,7 +3221,7 @@ async function start() {
   });
   meetings=Object.fromEntries(['teams','zoom','meet'].map(app=>['call-'+app,new MeetingView(app,{
     agenda:dashboardAgenda,foreground:()=>readForeground.context?.({fresh:true}),
-    teamsWindows:app==='teams'?()=>windows()?.meetingWindows?.()??[]:undefined,
+    teamsWindows:app==='teams'?(incoming)=>windows()?.meetingWindows?.(incoming)??[]:undefined,
     windowsMute:()=>readMacroState('microphones-muted'),
     allowed:()=>!deckSession.blocked && !viewOnly.enabled && !deckReveal.active && !pomodoro?.focusScreen &&
       (app==='teams' || navigation.current.view==='apps') && Boolean(win?.isVisible() && !win.isMinimized()),

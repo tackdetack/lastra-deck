@@ -93,7 +93,7 @@ function createAppWindowReader() {
       const cloaked = [0];
       if (attributes(window, 14, cloaked, 4) === 0 && cloaked[0]) continue; // DWMWA_CLOAKED
       const item = describe(window, options, paths);
-      if (!item || !matches(item) || (options.title === false ? windowTextLength(window) <= 0 : !item.title)) continue;
+      if (!item || !matches(item) || (!options.allowUntitled && (options.title === false ? windowTextLength(window) <= 0 : !item.title))) continue;
       yield { window, item };
     }
   }
@@ -121,9 +121,9 @@ function createAppWindowReader() {
 
   return {
     foreground: (options) => describe(foreground(), options),
-    meetingWindows() {
+    meetingWindows(allowUntitled = false) {
       const entries = [];
-      for (const { window, item } of matchingWindows(entry => entry.executable === 'ms-teams.exe', { appId: false, title: false })) {
+      for (const { window, item } of matchingWindows(entry => entry.executable === 'ms-teams.exe', { appId: false, title: false, allowUntitled })) {
         if (isMinimized(window)) continue;
         const [pid, handle] = item.id.split(':');
         entries.push({ id: item.id, pid: Number(pid), windowId: BigInt(handle), executable: item.executable });

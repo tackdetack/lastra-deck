@@ -2,6 +2,10 @@
 
 {
   const messages = Object.freeze({
+    "Accept call (audio)": "Accetta chiamata (audio)",
+    "Decline call": "Rifiuta chiamata",
+    "End call / leave meeting": "Termina chiamata / abbandona riunione",
+    "Control a verified Teams meeting or incoming call without switching apps.": "Controlla una riunione o una chiamata Teams in arrivo verificata senza cambiare app.",
     "Right-side widgets": "Widget del pannello destro",
     "System telemetry": "Telemetria di sistema",
     "Custom widgets": "Widget personalizzati",

@@ -132,7 +132,7 @@ function checkAction(action, where, depth = 0, step = false, expanded = false, i
     if (depth >= 3) fail(`${where}: too many nested random actions`);
     pool.forEach((option, index) => checkAction(option, `${where}, option ${index + 1}`, depth + 1, false, expanded, insideRepeat));
   }
-  if (action.type === 'teams-control' && !['microphone', 'camera'].includes(action.control)) fail(`${where}: choose a Teams microphone or camera control`);
+  if (action.type === 'teams-control' && !['microphone', 'camera', 'answer', 'decline', 'leave'].includes(action.control)) fail(`${where}: choose a supported Teams meeting control`);
   if (action.type === 'audio' && !['output', 'microphone'].includes(action.device)) {
     fail(`${where}: use output or microphone for the audio action`);
   }

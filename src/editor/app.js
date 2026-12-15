@@ -1851,7 +1851,7 @@ function actionForm(title, action, replace, depth = 0, sequenceStep = false, ins
     case 'media': body.append(useValue('key', t('Key'), () => select(localizedOptions(mediaKeys), action.key, (value) => update('key', value)))); break;
     case 'spotify-playback': body.append(node('p', 'muted', 'Uses the Spotify desktop media session.')); break;
     case 'teams-control':
-      body.append(field(t('Teams control'), select({ microphone: t('Toggle microphone'), camera: t('Toggle camera') }, action.control, value => update('control', value))),
+      body.append(field(t('Teams control'), select({ microphone: t('Toggle microphone'), camera: t('Toggle camera'), answer: t('Accept call (audio)'), decline: t('Decline call'), leave: t('End call / leave meeting') }, action.control, value => update('control', value))),
         node('p', 'muted', t('Controls a verified Teams meeting without sending a keyboard shortcut.')));
       break;
     case 'obs-scene':
