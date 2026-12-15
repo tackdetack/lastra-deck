@@ -61,6 +61,7 @@ const { BAR_GRID, catalog: widgetCatalog, cells: widgetCells, occupiedCells, can
 const { captureKeyGroup, placeKeyGroup, findKeyGroupPosition, keyGroupMoves, applyKeyAppearance } = window.LastraKeyGroups;
 const { FIXED_EDITING_KEYS, duplicateEditingKey, projectEditingPage } = window.LastraEditingKeys;
 const { planGridResize } = window.LastraGridResize;
+const { proposeWidgetDrop } = window.LastraPreviewLayout;
 const { shortcutRows, filterShortcutRows, withShortcutOverride, captureShortcut, shortcutGuardForAction,
   MAX_WEB_APP_MANIFESTS } = window.LastraShortcutLibrary;
 const { MAX_CONTROLS, linkedControl, controlFromKey, linkKey, detachKey,
@@ -378,6 +379,8 @@ function coveringKey(index) {
 }
 
 function switchPage(id) {
+  dragSource = null;
+  clearSlotDrop();
   pageId = id;
   selected = 0;
   groupSelection = null;
@@ -1547,6 +1550,66 @@ function addSlotIcon(control, name) {
   });
 }
 
+function clearSlotDrop() {
+  for (const control of slots.querySelectorAll('.drop, .drop-invalid')) {
+    control.classList.remove('drop', 'drop-invalid');
+  }
+}
+
+function bindSlotDrag(control, index, kind, keyDestination = false) {
+  control.draggable = Boolean(kind && !groupSelection);
+  if (kind) {
+    control.addEventListener('dragstart', (event) => {
+      if (groupSelection || busy) { event.preventDefault(); return; }
+      dragSource = { kind, index, page: currentPage() };
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', String(index));
+    });
+    control.addEventListener('dragend', () => {
+      dragSource = null;
+      clearSlotDrop();
+    });
+  }
+  const source = () => !groupSelection && !busy && dragSource?.page === currentPage()
+    && (dragSource.kind === 'widget' || keyDestination) ? dragSource : null;
+  control.addEventListener('dragover', (event) => {
+    const drag = source();
+    if (!drag) return;
+    event.preventDefault();
+    clearSlotDrop();
+    if (drag.kind === 'key') {
+      control.classList.add('drop');
+      return;
+    }
+    const grid = currentGrid();
+    const proposal = proposeWidgetDrop(drag.page, grid, drag.index, index);
+    event.dataTransfer.dropEffect = proposal?.valid ? 'move' : 'none';
+    if (!proposal?.valid) {
+      control.classList.add('drop-invalid');
+      return;
+    }
+    for (const cell of widgetCells(proposal.layout, grid.cols)) slots.children[cell]?.classList.add('drop');
+  });
+  control.addEventListener('dragleave', clearSlotDrop);
+  control.addEventListener('drop', (event) => {
+    const drag = source();
+    if (!drag) return;
+    event.preventDefault();
+    clearSlotDrop();
+    dragSource = null;
+    if (drag.kind === 'key') {
+      edit(() => moveKey(drag.index, index));
+      return;
+    }
+    const proposal = proposeWidgetDrop(drag.page, currentGrid(), drag.index, index);
+    if (!proposal?.valid) {
+      notice(t('Choose cells that fit without overlapping a key or widget.'), 'error');
+      return;
+    }
+    if (proposal.changed) applyPreviewLayout(drag.page, proposal);
+  });
+}
+
 function renderSlots() {
   const { cols, rows } = currentGrid();
   const page = currentPage();
@@ -1574,6 +1637,7 @@ function renderSlots() {
       if (groupSelection) control.setAttribute('aria-pressed', String(groupSelection.has(owner)));
       control.title = label;
       control.tabIndex = -1;
+      bindSlotDrag(control, index, null);
       return control;
     }
     const widget = widgetAt(index);
@@ -1587,6 +1651,8 @@ function renderSlots() {
       control.setAttribute('aria-pressed', String(!groupSelection && index === selected));
       control.disabled = Boolean(groupSelection);
       control.tabIndex = -1;
+      control.title = t('Move') + ' ' + name;
+      bindSlotDrag(control, index, 'widget');
       return control;
     }
     const key = page.keys[index];
@@ -1601,29 +1667,11 @@ function renderSlots() {
       el.style.setProperty('--key-color', key.color);
     }
     el.disabled = Boolean(groupSelection && !key);
-    el.draggable = Boolean(key && !groupSelection);
     el.setAttribute('aria-label', t(label ? 'Slot {number}, {label}' : 'Slot {number}, empty', { number: index + 1, label }));
     el.setAttribute('aria-pressed', String(groupSelection ? groupSelection.has(index) : index === selected));
     if (label) el.title = label;
     el.tabIndex = -1;
-    el.addEventListener('dragstart', (event) => {
-      dragSource = index;
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData('text/plain', String(index));
-    });
-    el.addEventListener('dragend', () => { dragSource = null; });
-    el.addEventListener('dragover', (event) => {
-      if (dragSource === null) return;
-      event.preventDefault();
-      el.classList.add('drop');
-    });
-    el.addEventListener('dragleave', () => el.classList.remove('drop'));
-    el.addEventListener('drop', (event) => {
-      event.preventDefault();
-      el.classList.remove('drop');
-      if (dragSource !== null) edit(() => moveKey(dragSource, index));
-      dragSource = null;
-    });
+    bindSlotDrag(el, index, key ? 'key' : null, true);
     return el;
   });
   const entry = buttons[selected]?.disabled ? buttons.find((control) => !control.disabled && !control.matches('.slot-key-span'))
