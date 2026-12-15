@@ -1,0 +1,67 @@
+name: Build Windows fork installer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Validate custom layout
+        run: |
+          npm run lint
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run typecheck
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --test test/fixed-editing-layout.test.js test/editor-preview-layout.test.js test/profile-exchange.test.js test/profile-backups.test.js test/interface-language.test.js test/mcp-layout-app.test.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Version fork and isolate update feed
+        id: version
+        run: |
+          $parts = (Get-Content package.json -Raw | ConvertFrom-Json).version -split '[.-]'
+          $nextPatch = [int]$parts[2] + 1
+          $version = "$($parts[0]).$($parts[1]).$nextPatch-fork.$env:GITHUB_RUN_NUMBER"
+          npm version $version --no-git-tag-version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node -e "const fs=require('node:fs'); const yaml=require('yaml');const file='electron-builder.yml';const cfg=yaml.parse(fs.readFileSync(file,'utf8'));const [owner,repo]=process.env.GITHUB_REPOSITORY.split('/');cfg.publish={provider:'github',owner,repo,releaseType:'draft'};fs.writeFileSync(file,yaml.stringify(cfg))"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Build unsigned Windows x64 installer
+        run: npm run dist
+      - name: Verify update feed and compute checksum
+        env:
+          BUILD_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $file = "out/Lastra-Setup-$env:BUILD_VERSION.exe"
+          if (!(Test-Path -LiteralPath $file)) { throw "Installer missing: $file" }
+          $config = Get-Content 'out/win-unpacked/resources/app-update.yml' -Raw
+          if ($config -notmatch 'owner: tackdetack' -or $config -notmatch 'repo: lastra-deck') {
+            throw 'Packaged update feed does not point to the fork.'
+          }
+          $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $(Split-Path $file -Leaf)" | Set-Content -LiteralPath "$file.sha256" -Encoding ascii
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lastra-Windows-${{ steps.version.outputs.version }}
+          path: |
+            out/Lastra-Setup-*.exe
+            out/Lastra-Setup-*.exe.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
