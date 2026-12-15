@@ -1,7 +1,7 @@
 'use strict';
 
 {
-  const { keyLayout, occupiedCells, canPlace, groupWidgetPlacements, widgetTabLabel } = typeof module === 'object'
+  const { cells, keyLayout, occupiedCells, canPlace, groupWidgetPlacements, widgetTabLabel } = typeof module === 'object'
     ? require('../shared/widget-layout') : window.LastraWidgetLayout;
 
   function draftLayoutItems(page, grid) {
@@ -39,7 +39,17 @@
     return { layout, valid: true, keys: Array.from(keys, (value) => value ?? null), widgets: placed, changed: dx !== 0 || dy !== 0 };
   }
 
-  const api = { draftLayoutItems, proposeDraftLayout };
+  // Preserve the cell the user grabbed within a multi-cell widget, including tab stacks.
+  function proposeWidgetDrop(page, grid, from, to) {
+    if (![from, to].every(index => Number.isInteger(index) && index >= 0 && index < grid.cols * grid.rows)) return null;
+    const item = draftLayoutItems(page, grid).find(({ kind, layout }) =>
+      kind === 'widget' && cells(layout, grid.cols).includes(from));
+    if (!item) return null;
+    return proposeDraftLayout(page, grid, item, false,
+      to % grid.cols - from % grid.cols, Math.floor(to / grid.cols) - Math.floor(from / grid.cols));
+  }
+
+  const api = { draftLayoutItems, proposeDraftLayout, proposeWidgetDrop };
   if (typeof module === 'object') module.exports = api;
   else window.LastraPreviewLayout = api;
 }
