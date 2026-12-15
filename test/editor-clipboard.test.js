@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { encodeEditorClipboard, decodeEditorClipboard } = require('../src/main/editor-clipboard');
+const { encodeEditorClipboard, decodeEditorClipboard, readEditorClipboard } = require('../src/main/editor-clipboard');
 const { captureKeyGroup, placeKeyGroup, findKeyGroupPosition } = require('../src/editor/key-groups');
 
 const key = { id: 'macro', label: 'Macro', action: { type: 'hotkey', keys: 'ctrl+a' } };
@@ -14,6 +14,15 @@ test('Lastra clipboard preserves actions and empty slots and distinguishes keys 
   assert.deepEqual(page.keys[1].action, key.action);
   assert.throws(() => decodeEditorClipboard('key', envelope), /a key/);
   assert.deepEqual(decodeEditorClipboard('key', encodeEditorClipboard('key', key)).action, key.action);
+});
+
+test('editor paste awaits asynchronous Electron clipboard reads before decoding', async () => {
+  const envelope = encodeEditorClipboard('page', { id: 'test', name: 'Test', keys: [null, key] });
+  const page = await readEditorClipboard('page', { readText: async () => envelope });
+  assert.equal(page.keys[0], null);
+  assert.deepEqual(page.keys[1].action, key.action);
+  await assert.rejects(readEditorClipboard('page', { readText: async () => 'plain text' }), /Copy a page/);
+  assert.deepEqual(await readEditorClipboard('page', { readText: () => envelope }), page);
 });
 
 test('rejects unrelated or malformed clipboard content', () => {
