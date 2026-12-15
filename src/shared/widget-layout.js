@@ -4,6 +4,9 @@
   const { DEFAULT_CHOICES } = typeof module === 'object' ? require('./decisions') : window.LastraDecisions;
   const MAX_WIDGETS = 12;
   const BAR_GRID = Object.freeze({ cols: 6, rows: 1 });
+  const SIDEBAR_GRID = Object.freeze({ cols: 4, rows: 1 });
+  const SIDEBAR_WIDGET_TYPES = Object.freeze(['spotify', 'now-playing', 'next-event', 'weather', 'forecast',
+    'world-clock', 'air-quality', 'system-metric', 'feed-list', 'json-value', 'audio-fader']);
   const VIEW_GRID = Object.freeze({ cols: 4, rows: 4 });
   const mediaFields = {
     appearance: { label: 'Appearance', value: 'compact', choices: { compact: 'Compact', expanded: 'Expanded' } },
@@ -409,7 +412,7 @@
     return { rows, keys, widgets: cards };
   }
 
-  const api = { MAX_WIDGETS, BAR_GRID, VIEW_GRID, catalog, defaultSettings, fits, cells, keyLayout,
+  const api = { MAX_WIDGETS, BAR_GRID, SIDEBAR_GRID, SIDEBAR_WIDGET_TYPES, VIEW_GRID, catalog, defaultSettings, fits, cells, keyLayout,
     occupiedCells, remapKeys, canPlace, findPosition, projectPage, sameWidgetLayout, groupWidgetPlacements, widgetTabLabel,
     placeWidget, pruneWidgetStacks, visibilityRules, normalizeVisibility, widgetMatches, visiblePlacements };
   if (typeof module === 'object') module.exports = api;

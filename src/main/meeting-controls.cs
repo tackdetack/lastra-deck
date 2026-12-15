@@ -9,10 +9,18 @@ public static class LastraMeeting {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr handle, out uint pid);
 
-    static bool Matches(IntPtr window,uint pid) {
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr handle);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr handle);
+
+    static bool Matches(IntPtr window,uint pid,bool background=false) {
         uint actual;
-        return window!=IntPtr.Zero && window==GetForegroundWindow() &&
-            GetWindowThreadProcessId(window,out actual)!=0 && pid==actual;
+        if (window==IntPtr.Zero || GetWindowThreadProcessId(window,out actual)==0 || pid!=actual) return false;
+        if (!background) return window==GetForegroundWindow();
+        if (!IsWindowVisible(window) || IsIconic(window)) return false;
+        try {
+            using (var process=System.Diagnostics.Process.GetProcessById((int)pid))
+                return String.Equals(process.ProcessName,"ms-teams",StringComparison.OrdinalIgnoreCase);
+        } catch { return false; }
     }
 
     static bool MeetPage(AutomationElement window) {
@@ -29,9 +37,9 @@ public static class LastraMeeting {
     public static string Role(string label) {
         string clean=Regex.Replace((label??"").Trim(),@"\s*\((Ctrl|Alt|Control)[^)]*\)$","",RegexOptions.IgnoreCase).Trim().ToLowerInvariant();
         switch (clean) {
-            case "mute": case "mute mic": case "mute my audio": case "turn off microphone":
+            case "mute": case "mute mic": case "mute microphone": case "mute my audio": case "turn off microphone":
             case "mute my microphone": case "disattiva audio": case "disattiva microfono": case "disattiva il microfono": return "mute";
-            case "unmute": case "unmute mic": case "unmute my audio": case "turn on microphone": case "unmute my microphone":
+            case "unmute": case "unmute mic": case "unmute microphone": case "unmute my audio": case "turn on microphone": case "unmute my microphone":
             case "riattiva audio": case "attiva audio": case "attiva microfono": case "attiva il microfono": case "riattiva microfono": return "unmute";
             case "stop video": case "stop my video": case "turn off camera": case "turn camera off":
             case "disattiva videocamera": case "interrompi video": case "disattiva video": case "disattiva la videocamera": return "camera-off";
@@ -44,8 +52,16 @@ public static class LastraMeeting {
     }
 
     public static string Incoming(long hwnd,uint pid,string caller,string action) {
+        return IncomingCore(hwnd,pid,caller,action,false);
+    }
+
+    public static string IncomingBackground(long hwnd,uint pid,string caller,string action) {
+        return IncomingCore(hwnd,pid,caller,action,true);
+    }
+
+    static string IncomingCore(long hwnd,uint pid,string caller,string action,bool background) {
         var handle=new IntPtr(hwnd);
-        if (!Matches(handle,pid) || String.IsNullOrWhiteSpace(caller)) return "";
+        if (!Matches(handle,pid,background) || String.IsNullOrWhiteSpace(caller)) return "";
         var root=AutomationElement.FromHandle(handle);
         if (root==null || root.Current.ProcessId!=(int)pid) return "";
         var names=root.FindAll(TreeScope.Descendants,new AndCondition(
@@ -64,14 +80,14 @@ public static class LastraMeeting {
             if (found.ContainsKey(role)) return "";
             found.Add(role,button);
         }
-        if (found.Count!=2 || !Matches(handle,pid)) return "";
+        if (found.Count!=2 || !Matches(handle,pid,background)) return "";
         if (action=="ring") return "ring";
         if (!found.ContainsKey(action)) return "";
         var target=found[action];
         object raw;
         if (!target.TryGetCurrentPattern(InvokePattern.Pattern,out raw) || names[0].Current.Name!=caller ||
             names[0].Current.IsOffscreen || target.Current.IsOffscreen || !target.Current.IsEnabled ||
-            RingRole(target.Current.Name)!=action || !Matches(handle,pid)) return "";
+            RingRole(target.Current.Name)!=action || !Matches(handle,pid,background)) return "";
         ((InvokePattern)raw).Invoke();
         return "sent";
     }
@@ -85,10 +101,18 @@ public static class LastraMeeting {
     }
 
     public static string Inspect(long hwnd,uint pid,string application,string command) {
+        return InspectCore(hwnd,pid,application,command,false);
+    }
+
+    public static string InspectBackground(long hwnd,uint pid,string command) {
+        return InspectCore(hwnd,pid,"teams",command,true);
+    }
+
+    static string InspectCore(long hwnd,uint pid,string application,string command,bool background) {
         var window=new IntPtr(hwnd);
-        if (!Matches(window,pid)) return "";
+        if (!Matches(window,pid,background)) return "";
         var root=AutomationElement.FromHandle(window);
-        if (root==null || (application=="meet" && !MeetPage(root)) ||
+        if (root==null || (background && root.Current.ProcessId!=(int)pid) || (application=="meet" && !MeetPage(root)) ||
             (application=="zoom" && root.Current.ClassName!="ZPContentViewWndClass")) return "";
         var buttons=root.FindAll(TreeScope.Descendants,new AndCondition(
             new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button),
@@ -103,12 +127,12 @@ public static class LastraMeeting {
         }
         if (!found.ContainsKey("leave") || (!found.ContainsKey("mute") && !found.ContainsKey("unmute")) ||
             (found.ContainsKey("mute") && found.ContainsKey("unmute")) ||
-            (found.ContainsKey("camera-on") && found.ContainsKey("camera-off")) || !Matches(window,pid)) return "";
+            (found.ContainsKey("camera-on") && found.ContainsKey("camera-off")) || !Matches(window,pid,background)) return "";
         if (command=="read") return String.Join(",",found.Keys);
         if (!found.ContainsKey(command)) return "";
         var target=found[command];
         object raw;
-        if (!target.TryGetCurrentPattern(InvokePattern.Pattern,out raw) || !Matches(window,pid) ||
+        if (!target.TryGetCurrentPattern(InvokePattern.Pattern,out raw) || !Matches(window,pid,background) ||
             target.Current.IsOffscreen || !target.Current.IsEnabled || Role(target.Current.Name)!=command) return "";
         ((InvokePattern)raw).Invoke();
         return "sent";

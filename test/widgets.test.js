@@ -371,3 +371,23 @@ test('media consumers retain the time of the last successful read and refresh on
   await finished;
   assert.deepEqual(samples, [['ready', 1500], ['stale', 1500], ['ready', 2500]]);
 });
+
+test('right-side widgets replace telemetry per profile and preserve fixed sizes', () => {
+  const raw = { name: 'Touch', grid: { cols: 4, rows: 2 }, pages: [{ id: 'main', name: 'Main', keys: [] }] };
+  assert.equal(validateProfile(raw).sidebar, undefined);
+  const widgets = [
+    { id: 'music', type: 'spotify', layout: { column: 0, row: 0, cols: 2, rows: 1 } },
+    { id: 'meeting', type: 'next-event', settings: { detail: 'title' }, layout: { column: 2, row: 0, cols: 2, rows: 1 } },
+  ];
+  const profile = validateProfile({ ...raw, sidebar: { mode: 'widgets', widgets } });
+  assert.equal(profile.sidebar.mode, 'widgets');
+  assert.deepEqual(toView(profile).sidebar, profile.sidebar);
+  assert.deepEqual(profile.sidebar.widgets.map(w=>w.layout), widgets.map(w=>w.layout));
+  assert.equal(validateProfile({ ...raw, sidebar: { mode: 'telemetry', widgets } }).sidebar.widgets.length, 2);
+  assert.throws(() => validateProfile({ ...raw, sidebar: { mode: 'widgets', widgets: [
+    { ...widgets[0], layout: { column: 3, row: 0, cols: 2, rows: 1 } },
+  ] } }), /outside the grid/);
+  assert.throws(() => validateProfile({ ...raw, sidebar: { mode: 'widgets', widgets: [
+    { id: 'pad', type: 'trackpad', layout: { column: 0, row: 0, cols: 2, rows: 1 } },
+  ] } }), /Unsupported right-side widget/);
+});

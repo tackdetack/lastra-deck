@@ -463,6 +463,7 @@ function foregroundShortcutTarget() {
 }
 
 function shortcutUnavailableHere(action, context = foregroundShortcutTarget()) {
+  if (action?.type === 'teams-control') return process.platform === 'win32' ? undefined : 'Requires Windows.';
   const guard = shortcutGuardForAction(action);
   if (guard) {
     const { webApps, shortcutLanguage } = store.current;
@@ -759,7 +760,7 @@ function changePanelPreview(command) {
   setAquariumLightingPreview(null);
   const previous = panelPreviewWindow;
   panelPreviewFrame = { type: 'lastra:editor-preview', language: interfaceLanguage.language, appearance: appearance.current,
-    view: { ...view, revision: ++panelPreviewRevision }, readings: previewReadings(sensorIds([...view.widgets, ...view.bar.widgets])) };
+    view: { ...view, revision: ++panelPreviewRevision }, readings: previewReadings(sensorIds([...view.widgets, ...view.bar.widgets, ...(view.sidebar?.mode === 'widgets' ? view.sidebar.widgets : [])])) };
   if (previous) {
     if (!previous.webContents.isLoadingMainFrame()) previous.webContents.send('panel-preview:update', panelPreviewFrame);
     return true;
@@ -2991,6 +2992,7 @@ async function start() {
         finally { updateAudio(); checkAudioReviews(); }
       } },
     toggleSpotify: (verifyTarget) => nowPlaying.toggle('spotify', verifyTarget), readForeground,
+    toggleTeams: (control, verifyTarget) => meetings['call-teams'].toggle(control, verifyTarget),
     selectObsScene: (action) => changeObsScene(obs, action),
     readShortcutSettings: () => store.current,
     readState: readMacroState, focusApp: (wanted) => windows()?.focusApp(wanted),
@@ -3219,9 +3221,10 @@ async function start() {
   });
   meetings=Object.fromEntries(['teams','zoom','meet'].map(app=>['call-'+app,new MeetingView(app,{
     agenda:dashboardAgenda,foreground:()=>readForeground.context?.({fresh:true}),
+    teamsWindows:app==='teams'?()=>windows()?.meetingWindows?.()??[]:undefined,
     windowsMute:()=>readMacroState('microphones-muted'),
     allowed:()=>!deckSession.blocked && !viewOnly.enabled && !deckReveal.active && !pomodoro?.focusScreen &&
-      navigation.current.view==='apps' && Boolean(win?.isVisible() && !win.isMinimized()),
+      (app==='teams' || navigation.current.view==='apps') && Boolean(win?.isVisible() && !win.isMinimized()),
   })]));
   disposables.add('meeting controls',()=>{for(const service of Object.values(meetings)) service.dispose();});
   creative=new CreativeWorkspace(userData,{

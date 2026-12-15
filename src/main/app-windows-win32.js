@@ -121,6 +121,16 @@ function createAppWindowReader() {
 
   return {
     foreground: (options) => describe(foreground(), options),
+    meetingWindows() {
+      const entries = [];
+      for (const { window, item } of matchingWindows(entry => entry.executable === 'ms-teams.exe', { appId: false, title: false })) {
+        if (isMinimized(window)) continue;
+        const [pid, handle] = item.id.split(':');
+        entries.push({ id: item.id, pid: Number(pid), windowId: BigInt(handle), executable: item.executable });
+        if (entries.length > 8) break;
+      }
+      return entries;
+    },
     contextWindows(matches) {
       const entries = [];
       for (const {item} of matchingWindows(matches, {appId:false,title:true})) {

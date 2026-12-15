@@ -27,7 +27,7 @@ const keyStyles = require('../shared/key-styles');
 const { normalizeCompositionPresets } = require('../shared/widget-composition');
 const { toView, confirmationMode } = require('../shared/deck-view');
 const { resultFields, conditionFields, waitFields, repeatFields, choiceFields, randomFields, delayMs, stepPolicy } = require('../shared/action-flow');
-const { keyLayout, occupiedCells, canPlace, cells } = require('../shared/widget-layout');
+const { keyLayout, occupiedCells, canPlace, cells, SIDEBAR_GRID, SIDEBAR_WIDGET_TYPES } = require('../shared/widget-layout');
 const { normalizeWebApp, chromiumWebAppId } = require('./shortcut-packs-web');
 const { isExecutableName } = require('./executable-name');
 const { MAX_WEB_APP_MANIFESTS } = require('../shared/shortcut-library');
@@ -43,7 +43,7 @@ const { timerFields } = require('../shared/timers');
 const { soundFields } = require('../shared/sounds');
 const { parseCombo, mediaKey } = require('./actions/keys');
 
-const ACTION_TYPES = new Set(['launch', 'open', 'workspace', 'hotkey', 'media', 'spotify-playback', 'obs-scene', 'text', 'delay', 'wait-for', 'if', 'sequence', 'repeat', 'choose', 'random', 'audio', 'timer', 'sound', 'macro']);
+const ACTION_TYPES = new Set(['launch', 'open', 'workspace', 'hotkey', 'media', 'spotify-playback', 'teams-control', 'obs-scene', 'text', 'delay', 'wait-for', 'if', 'sequence', 'repeat', 'choose', 'random', 'audio', 'timer', 'sound', 'macro']);
 const CATEGORIES = new Set(['app', 'media', 'system', 'meeting']);
 const MAX_COLS = 12;
 const MAX_ROWS = 6;
@@ -132,6 +132,7 @@ function checkAction(action, where, depth = 0, step = false, expanded = false, i
     if (depth >= 3) fail(`${where}: too many nested random actions`);
     pool.forEach((option, index) => checkAction(option, `${where}, option ${index + 1}`, depth + 1, false, expanded, insideRepeat));
   }
+  if (action.type === 'teams-control' && !['microphone', 'camera'].includes(action.control)) fail(`${where}: choose a Teams microphone or camera control`);
   if (action.type === 'audio' && !['output', 'microphone'].includes(action.device)) {
     fail(`${where}: use output or microphone for the audio action`);
   }
@@ -420,6 +421,14 @@ function validateProfile(raw) {
   }
   if (raw.bar?.variables !== undefined) fail('Use profile variables or a key’s run variables in the persistent bar.', 'invalid-variables');
   const barKeys = validateKeys(raw.bar?.keys === undefined ? [] : raw.bar.keys, BAR_GRID, 'persistent bar, ', controlIds, resolver);
+  let sidebar;
+  if (raw.sidebar !== undefined) {
+    if (!raw.sidebar || typeof raw.sidebar !== 'object' || !['telemetry', 'widgets'].includes(raw.sidebar.mode))
+      fail('Invalid right-side widget mode');
+    const widgets = validateWidgets(raw.sidebar.widgets, SIDEBAR_GRID, 'right-side panel');
+    if (widgets.some(widget => !SIDEBAR_WIDGET_TYPES.includes(widget.type))) fail('Unsupported right-side widget');
+    sidebar = { mode: raw.sidebar.mode, widgets };
+  }
   const webApps = validateWebApps(raw.webApps);
   const shortcutOverrides = validateShortcutOverrides(raw.shortcutOverrides);
   const shortcutLayouts = validateShortcutLayouts(raw.shortcutLayouts);
@@ -443,6 +452,7 @@ function validateProfile(raw) {
     grid,
     gestures: validateGestures(raw.gestures),
     bar: { keys: barKeys, widgets: validateWidgets(raw.bar?.widgets, BAR_GRID, 'persistent bar', barKeys) },
+    ...(sidebar ? { sidebar } : {}),
     pages: normalized,
     keys: normalized[0].keys,
   };

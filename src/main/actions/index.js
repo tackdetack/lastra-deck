@@ -109,7 +109,7 @@ function actionTrace(action, onStepResult) {
 }
 
 function createActionRunner({ shell, spawn, input, audio, toggleSpotify, selectObsScene, readForeground, readState, focusApp, restoreWorkspace, chooseAction, openSteam = undefined,
-  changeTimer, playSound,
+  changeTimer, playSound, toggleTeams = undefined,
   readShortcutSettings = () => ({}), env = process.env,
   sleep = defaultSleep, now = () => performance.now(), random = Math.random }) {
   const starting = new Map();
@@ -442,6 +442,11 @@ function createActionRunner({ shell, spawn, input, audio, toggleSpotify, selectO
           return audio.fade(action, () => { checkCancellation?.(); verifyTarget(); }, context.pause ?? sleep);
         }
         return audio.change(action.device);
+
+      case 'teams-control':
+        verifyTarget();
+        if (!toggleTeams) throw new Error('Teams meeting control is unavailable.');
+        return toggleTeams(action.control, () => { checkCancellation?.(); verifyTarget(); });
 
       case 'spotify-playback':
         if (!toggleSpotify) throw new Error('Spotify playback is unavailable.');
