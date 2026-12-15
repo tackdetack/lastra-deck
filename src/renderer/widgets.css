@@ -422,3 +422,48 @@ button.widget-info-row:active { background: var(--panel-surface); }
   .spotify-layout { grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "meta" "controls"; gap: 2px; }
 }
 #app-view-widgets .widget-spotify { min-height: 170px; }
+
+/* The XENEON side panel is a touch surface: favor bigger controls over decorative detail. */
+#sidebar-widgets .widget-action {
+  min-height: 54px;
+  min-width: 0;
+  font-size: clamp(18px, 6cqw, 29px);
+  touch-action: manipulation;
+}
+#sidebar-widgets button.widget-info-row { min-height: 54px; padding-block: 6px; }
+#sidebar-widgets .widget-expandable { grid-template-columns: minmax(0, 1fr) 52px; }
+#sidebar-widgets .widget-expand { font-size: 34px; }
+#sidebar-widgets .widget-stack-tabs .widget-action { min-height: 44px; padding-inline: 5px; }
+/* Constrain the sizes to the card, not the screen, so one-cell cards and stacks stay usable. */
+#sidebar-widgets .widget-spotify .widget-actions {
+  --transport-size: clamp(24px, min(36cqh, 26cqw), 82px);
+  --transport-primary-size: clamp(30px, min(43cqh, 31cqw), 98px);
+  gap: clamp(2px, 2cqw, 14px);
+}
+#sidebar-widgets .widget-spotify .widget-action {
+  flex: 0 0 auto;
+  width: var(--transport-size);
+  height: var(--transport-size);
+  min-height: 0;
+  padding: 4px;
+  background: rgb(255 255 255 / .09);
+}
+#sidebar-widgets .widget-spotify .widget-action.spotify-play {
+  width: var(--transport-primary-size);
+  height: var(--transport-primary-size);
+  background: var(--spotify-green);
+}
+#sidebar-widgets .widget-spotify .widget-action svg {
+  width: 84%;
+  height: 84%;
+  max-width: 54px;
+  max-height: 54px;
+}
+/* Half-width cards use the full bottom row for transport rather than squeezing track text. */
+@container spotify-player (min-width: 295px) and (max-width: 619px) and (min-height: 110px) and (max-height: 219px) {
+  #sidebar-widgets .widget-spotify .spotify-layout {
+    grid-template: minmax(0, 1fr) auto auto / minmax(0, 26%) minmax(0, 1fr);
+    grid-template-areas: "art meta" "track track" "controls controls";
+    gap: 6px;
+  }
+}
