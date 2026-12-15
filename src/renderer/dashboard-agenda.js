@@ -1,7 +1,7 @@
 'use strict';
 
 {
-  const messages = { setup: 'Set a calendar file in Lastra Settings.', empty: 'No upcoming events.',
+  const messages = { setup: 'Connect Outlook or select a calendar file in Lastra Settings.', empty: 'No upcoming events.',
     invalid: 'The selected calendar could not be read.', unavailable: 'The selected calendar is unavailable.' };
 
   function mount(root, api) {
@@ -10,6 +10,7 @@
     const notice = root.querySelector('#agenda-notice');
     const join = root.querySelector('#agenda-join');
     let locale = navigator.language;
+    let clockFormat = 'locale';
     let visible = false;
     let pending = false;
     let state;
@@ -20,7 +21,8 @@
     function eventTime(event) {
       const options = event.allDay ? { weekday: 'short', month: 'short', day: 'numeric' }
         : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
-      const date = new Intl.DateTimeFormat(locale, options).format(event.startAt);
+      const format = clockFormat === '12' ? { hourCycle: 'h12' } : clockFormat === '24' ? { hourCycle: 'h23' } : {};
+      const date = new Intl.DateTimeFormat(locale, { ...options, ...(event.allDay ? {} : format) }).format(event.startAt);
       return event.allDay ? `${date} · All day` : event.active ? `In progress · ${date}` : date;
     }
 
@@ -40,6 +42,8 @@
       join.disabled = pending || !event?.join;
       join.hidden = !event?.join;
     }
+
+    api.onDeckAppearance?.(settings => { clockFormat = settings.clockFormat ?? 'locale'; paint(); });
 
     const feed = window.createVisibleFeed(() => api.dashboardAgenda({ type: 'read' }), (next) => {
       if (pending || next.status === 'loading') return;

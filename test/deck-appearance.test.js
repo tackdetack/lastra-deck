@@ -72,6 +72,40 @@ test('Deck appearance starts with defaults and saves independent telemetry reado
   });
 });
 
+test('Clock format persists independently of locale and seconds', t => {
+  const { clockTimeOptions, normalizeAppearance } = require('../src/shared/appearance');
+  const file = tempSettings(t);
+  const settings = new DeckAppearance(file);
+  assert.equal(settings.current.clockFormat, 'locale');
+  settings.set('clockFormat', '12');
+  assert.equal(new DeckAppearance(file).current.clockFormat, '12');
+  assert.equal(settings.current.showClockSeconds, false);
+  settings.set('showClockSeconds', true);
+  settings.set('clockFormat', '24');
+  assert.equal(new DeckAppearance(file).current.clockFormat, '24');
+  assert.equal(new DeckAppearance(file).current.showClockSeconds, true);
+  assert.throws(() => settings.set('clockFormat', 'invalid'), /Invalid/);
+  assert.equal(normalizeAppearance({ clockFormat: 12 }).clockFormat, 'locale');
+  const at = new Date(2026, 11, 15, 15, 45, 23);
+  const parts = (locale, format, seconds = false, time = at) =>
+    Object.fromEntries(new Intl.DateTimeFormat(locale, clockTimeOptions(format, seconds))
+      .formatToParts(time).map(({ type, value }) => [type, value]));
+  assert.equal(parts('en-GB', '12').hour, '03');
+  assert.equal(parts('en-GB', '12').dayPeriod.toLowerCase(), 'pm');
+  assert.equal(parts('en-US', '24').hour, '15');
+  assert.equal(parts('en-US', '24').dayPeriod, undefined);
+  assert.equal(parts('en-GB', 'locale').hour, '15');
+  assert.equal(parts('en-US', 'locale').dayPeriod, 'PM');
+  assert.equal(parts('en-GB', '12', true).second, '23');
+  assert.equal(parts('en-US', '24', false, new Date(2026, 11, 15)).hour, '00');
+  const changes = [];
+  const menu = appearanceMenu(settings.current, (setting, value) => changes.push([setting, value]));
+  const choices = menu.find(({ label }) => label === 'Clock format').submenu;
+  assert.equal(choices.find(({ checked }) => checked).label, '24-hour');
+  choices.find(({ label }) => label === '12-hour (AM/PM)').click();
+  assert.deepEqual(changes, [['clockFormat', '12']]);
+});
+
 test('preset themes and custom accents persist independently and reject CSS input', (t) => {
   const file = tempSettings(t);
   const settings = new DeckAppearance(file);

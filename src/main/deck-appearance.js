@@ -2,7 +2,7 @@
 'use strict';
 
 const { readJsonSettings, writeJsonSettings } = require('./json-settings-file');
-const { DEFAULT_APPEARANCE, THEMES, TEXT_SCALES, DIM_LEVELS, TELEMETRY_READOUTS, READOUT_FORMATS, TELEMETRY_MAIN, MAIN_READINGS,
+const { DEFAULT_APPEARANCE, THEMES, TEXT_SCALES, CLOCK_FORMATS, DIM_LEVELS, TELEMETRY_READOUTS, READOUT_FORMATS, TELEMETRY_MAIN, MAIN_READINGS,
   normalizeAppearance, validAppearanceSetting } = require('../shared/appearance');
 
 function read(file, log) {
@@ -65,6 +65,7 @@ function appearanceMenu(current, set) {
     { type: 'separator' },
     { label: 'PC telemetry', submenu: telemetry },
     checkbox('showPercentSigns', 'Show percent signs'),
+    choices('clockFormat', 'Clock format', Object.entries(CLOCK_FORMATS)),
     checkbox('showClockSeconds', 'Show clock seconds'),
   ];
 }

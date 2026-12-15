@@ -229,10 +229,11 @@
     } else if (reading?.label) {
       weather.dataset.scene = sceneFor(reading.label);
       place.textContent = reading.place || '';
-      temp.textContent = `${reading.temperature}°`;
+      const unit = reading.temperatureUnit === 'F' ? '°F' : '°C';
+      temp.textContent = `${reading.temperature}${unit}`;
       condition.textContent = t(reading.label);
       moonState.textContent = t(moonLabel(moonName(moonCycle(new Date()))));
-      range.textContent = reading.low == null || reading.high == null ? '' : `${t('Min')} ${reading.low}° · ${t('Max')} ${reading.high}°`;
+      range.textContent = reading.low == null || reading.high == null ? '' : `${t('Min')} ${reading.low}${unit} · ${t('Max')} ${reading.high}${unit}`;
     } else {
       weather.dataset.scene = 'clear';
       place.textContent = '';

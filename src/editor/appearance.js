@@ -3,7 +3,7 @@
 window.bindLastraAppearance = function bindLastraAppearance(api, applyPreview) {
   const { t } = window.LastraI18n;
   const { element } = window.LastraDom;
-  const { DEFAULT_APPEARANCE, THEMES, plainLook, LOOK_CHOICES, LOOK_PRESETS, ACCENT_PRESETS, TEXT_SCALES, IDLE_SCREEN_TIMES, DIM_LEVELS, TELEMETRY_READOUTS,
+  const { DEFAULT_APPEARANCE, THEMES, plainLook, LOOK_CHOICES, LOOK_PRESETS, ACCENT_PRESETS, TEXT_SCALES, IDLE_SCREEN_TIMES, CLOCK_FORMATS, DIM_LEVELS, TELEMETRY_READOUTS,
     READOUT_FORMATS, TELEMETRY_MAIN, MAIN_READINGS, normalizeAppearance, applyAppearance } = window.LastraAppearance;
   const form = document.getElementById('appearance-controls');
   const status = document.getElementById('appearance-status');
@@ -15,6 +15,7 @@ window.bindLastraAppearance = function bindLastraAppearance(api, applyPreview) {
   const options = {
     textScale: TEXT_SCALES.map((value) => [value, `${value}%`]),
     idleScreenSeconds: Object.entries(IDLE_SCREEN_TIMES),
+    clockFormat: Object.entries(CLOCK_FORMATS),
     screenDim: Object.entries(DIM_LEVELS).reverse(),
   };
   function optionLabels() {

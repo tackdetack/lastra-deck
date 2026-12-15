@@ -106,6 +106,7 @@
     'dashboard-settings': [
       ['Dashboard calendar', 'deck-calendar-heading', 'google outlook microsoft calendar calendario tap'],
       ['Dashboard calendar file', 'calendar-file-heading', 'ics ical calendario file'],
+      ['Outlook calendar', 'outlook-calendar-heading', 'microsoft 365 office meeting calendar sign in graph oauth'],
     ],
     'stats-settings': [
       ['Stats layout', 'stats-overview-heading', 'charts readings sensors grafici sensori layout letture'],

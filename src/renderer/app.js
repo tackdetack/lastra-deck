@@ -1665,6 +1665,7 @@
   let clockLocale;
   let clockFormatter;
   let showClockSeconds = false;
+  let clockFormat = 'locale';
 
   function clockPart(className, text) {
     const span = document.createElement('span');
@@ -1692,9 +1693,7 @@
     const locale = profile?.locale || 'en-GB';
     if (!clockFormatter || clockLocale !== locale) {
       clockLocale = locale;
-      clockFormatter = new Intl.DateTimeFormat(locale, {
-        hour: '2-digit', minute: '2-digit', second: showClockSeconds ? '2-digit' : undefined,
-      });
+      clockFormatter = new Intl.DateTimeFormat(locale, window.LastraAppearance.clockTimeOptions(clockFormat, showClockSeconds));
     }
     const parts = clockFormatter.formatToParts(now);
     if (stage.hasAttribute('data-pet-expanded')) {
@@ -1844,8 +1843,10 @@
       gridLayout = undefined;
     }
     fitStage();
-    if (showClockSeconds === appearance.showClockSeconds) return;
+    const nextClockFormat = appearance.clockFormat ?? 'locale';
+    if (showClockSeconds === appearance.showClockSeconds && clockFormat === nextClockFormat) return;
     showClockSeconds = appearance.showClockSeconds;
+    clockFormat = nextClockFormat;
     clockFormatter = undefined;
     tickClock();
   });

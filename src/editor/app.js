@@ -109,8 +109,9 @@ let largeKeys = false;
 window.bindLastraFeeds?.(api);
 const stageSurface = document.getElementById('deck-stage-surface');
 const stageClock = document.getElementById('deck-stage-clock');
+let stageClockFormat = 'locale';
 function paintStageClock() {
-  const format = { hour: '2-digit', minute: '2-digit' };
+  const format = window.LastraAppearance.clockTimeOptions(stageClockFormat);
   // The draft loads after this script starts, and a profile may carry a locale this PC does not know.
   try { stageClock.textContent = new Date().toLocaleTimeString(draft?.locale || [], format); }
   catch { stageClock.textContent = new Date().toLocaleTimeString([], format); }
@@ -119,6 +120,8 @@ paintStageClock();
 setInterval(paintStageClock, 20_000);
 window.bindLastraAppearance(api, (settings) => {
   livePreview.setAppearance(settings);
+  stageClockFormat = settings.clockFormat ?? 'locale';
+  paintStageClock();
   stageSurface.dataset.lookBackdrop = window.LastraAppearance.plainLook(settings) ? 'plain' : settings.backdrop;
   if (largeKeys === settings.largeKeys) return;
   largeKeys = settings.largeKeys;

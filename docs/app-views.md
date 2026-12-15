@@ -193,3 +193,12 @@ Use **Edit titles**, save, and select **Reload**. Your list stays in %APPDATA%\L
 The optional browser is `default`, `edge`, `chrome`, `firefox`, `edge-app`, or `chrome-app`. The app modes open a separate browser window. Lastra uses your system link handler when the preferred browser is unavailable. Media plays in the provider's supported player.
 
 [Windows media sessions](https://learn.microsoft.com/windows/uwp/api/windows.media.control.globalsystemmediatransportcontrolssession)
+
+### Outlook calendar on Deck Keys and Dashboard
+
+To display Microsoft 365 or Outlook.com appointments on the touch deck without importing a calendar file:
+1. In Microsoft Entra, register an application with the appropriate supported account types. Configure the **Mobile and desktop applications** platform with the redirect URI `http://localhost`. Use public-client authorization and the Microsoft Graph delegated permission `Calendars.ReadBasic`. Organizational consent policies may require the administrator to approve it.
+2. Copy the application (client) ID. In Lastra, open **Settings → Dashboard → Outlook calendar**, paste the ID, and select **Connect Outlook**. Complete sign-in in the default browser. No client secret or pasted access token is required.
+3. In the profile editor add **Next event** to a page, persistent widget bar, or custom right-side panel. Choose **Time and title** to show meeting names, or **Time only** to conceal titles. The same account drives the Dashboard agenda and the existing meeting view's join action.
+
+The integration reads only the default calendar, including recurring event occurrences for the next seven days. Canceled and declined appointments are skipped, private titles are concealed, and recognized online meeting links get a Join meeting button. It uses delegated, read-only calendar access and stores refresh credentials using the OS secure storage. Calendar details are not written into profile JSON or backup bundles. Disconnect Outlook to return to an existing local iCalendar file. This removes the local stored credential; to revoke consent entirely, use Microsoft account or tenant application management.

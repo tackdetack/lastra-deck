@@ -5,7 +5,9 @@
   const { catalog } = window.LastraWidgetLayout;
   const api = window.lastra ?? window.LastraDeckPreview;
   const t = value => window.LastraI18n?.t(value) ?? value;
-  const time = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  let clockFormat = 'locale';
+  api?.onDeckAppearance?.(appearance => { clockFormat = appearance.clockFormat ?? 'locale'; });
+  const time = at => new Date(at).toLocaleTimeString([], window.LastraAppearance?.clockTimeOptions(clockFormat) ?? { hour: '2-digit', minute: '2-digit' });
   const kinds = { 'feed-list': 'rss', 'json-value': 'json', 'air-quality': 'air' };
 
   function topic(type, settings) {
@@ -33,11 +35,16 @@
     if (!sample) return missing;
     if (type === 'next-event') {
       const event = sample.event;
-      if (!event) return { title, value: t(({ setup: 'Choose a calendar', empty: 'No upcoming events' })[sample.status] ?? 'Unavailable') };
-      return { title: event.active ? t('In progress') : title,
-        value: new Date(event.startAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' · ' +
-          (event.allDay ? t('All day') : time(event.startAt) + ' – ' + time(event.endAt)),
-        note: settings.detail === 'title' ? event.title : '' };
+      if (!event) return { title, value: t(({ setup: 'Connect a calendar', empty: 'No upcoming events' })[sample.status] ?? 'Unavailable'),
+        note: sample.message || '' };
+      const minutes = Math.max(1, Math.ceil((event.startAt - (api?.fixtureTime ?? Date.now())) / 60000));
+      const countdown = event.allDay ? t('All day') : event.active ? t('In progress') : minutes >= 1440
+        ? t('In') + ' ' + Math.floor(minutes / 1440) + 'd ' + Math.floor(minutes % 1440 / 60) + 'h'
+        : t('In') + ' ' + (minutes >= 60 ? Math.floor(minutes / 60) + 'h ' : '') + minutes % 60 + 'm';
+      return { title: sample.source === 'outlook' ? 'Outlook' : title, value: countdown,
+        eventName: settings.detail === 'title' ? event.title : '',
+        timing: new Date(event.startAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) + (event.allDay ? '' : ' · ' + time(event.startAt)),
+        join: event.join || '', active: event.active };
     }
     if (type === 'weather' || type === 'forecast') {
       const weather = sample.weather;
@@ -50,8 +57,9 @@
       const days = weather.forecast ?? (Number.isFinite(weather.low) && Number.isFinite(weather.high) ?
         [{ index: 0, low: weather.low, high: weather.high, label: weather.label }] : []);
       if (!days.length) return missing;
+      const unit = weather.temperatureUnit === 'F' ? '°F' : '°C';
       return { ...metadata, rows: days.slice(0, settings.days).map(day => ({
-        title: [t(['Today', 'Tomorrow', 'Day 3'][day.index]), day.low + '° – ' + day.high + '°', day.label].filter(Boolean).join(' · '),
+        title: [t(['Today', 'Tomorrow', 'Day 3'][day.index]), day.low + unit + ' – ' + day.high + unit, day.label].filter(Boolean).join(' · '),
       })) };
     }
     if (sample.status === 'setup') return { title, value: t(type === 'air-quality' ? 'Set Open-Meteo location' : 'Configure source slot') };
@@ -104,14 +112,45 @@
 
   function card({ type, settings }, preview = false) {
     if (type === 'simhub') return telemetry(settings, preview);
-    const root = element('article', 'lastra-widget widget-info');
-    let stop, signature;
+    const root = element('article', 'lastra-widget widget-info' + (type === 'next-event' ? ' widget-next-event' : ''));
+    let stop, signature, joining = false;
     function draw(sample) {
       const model = describe(type, settings, sample);
       const next = JSON.stringify(model);
       if (signature === next) return;
       signature = next;
-      const { title, value, note, at, stale, rows } = model;
+      const { title, value, note, at, stale, rows, eventName, timing, join, active } = model;
+      if (type === 'next-event') {
+        root.dataset.active = String(Boolean(active));
+        const top = element('header', 'widget-header');
+        top.append(element('h3', 'widget-title', title));
+        if (timing) top.append(element('span', 'event-timing', timing));
+        const content = element('div', 'event-content');
+        if (eventName) {
+          const name = element('span', 'event-name', eventName);
+          name.title = eventName;
+          content.append(name);
+        }
+        content.append(element('strong', 'event-countdown', value));
+        if (note) content.append(element('span', 'widget-source', note));
+        root.replaceChildren(top, content);
+        if (join) {
+          const action = button(t('Join meeting'), async () => {
+            if (joining || preview) return;
+            joining = true;
+            action.disabled = true;
+            action.textContent = t('Joining…');
+            try {
+              const result = await api.dashboardAgenda({ type: 'join', token: join });
+              action.textContent = t(result.ok ? 'Meeting opened' : 'Meeting unavailable');
+              signature = undefined;
+            } catch { action.textContent = t('Meeting unavailable'); signature = undefined; }
+            finally { joining = false; action.disabled = false; }
+          }, { className: 'widget-action event-join', disabled: preview });
+          root.append(action);
+        }
+        return;
+      }
       const heading = element('header', 'widget-header');
       heading.append(element('h3', 'widget-title', title));
       const stamp = [preview && t('Sample'), stale && t('Stale'), at && time(at)].filter(Boolean).join(' · ');
@@ -141,10 +180,10 @@
   function preview(type, settings) {
     const widget = card({ type, settings }, true);
     const now = Date.now();
-    const weather = { latitude: 45, place: 'Torino', line: '18° · Cloudy',
+    const weather = { latitude: 45, place: 'Torino', temperatureUnit: 'C', line: '18°C · Cloudy',
       forecast: [0, 1, 2].map(index => ({ index, low: 10 + index, high: 18 + index, label: 'Cloudy' })) };
     widget.draw(({ simhub: { status: 'ready', gear: '4', rpm: 6350, fuel: 28.5, delta: -0.216, flags: ['yellow'] }, weather: { weather }, forecast: { weather }, 'world-clock': now,
-      'next-event': { event: { title: 'Review', startAt: now, endAt: now + 1800000 } },
+      'next-event': { source: 'outlook', event: { title: 'Project review', startAt: now + 900000, endAt: now + 2700000, join: 'sample' } },
       'air-quality': { label: 'Torino', eu: 24, us: 42 }, 'json-value': { label: 'Slot ' + settings.slot, value: '38%' },
       'feed-list': { label: 'Slot ' + settings.slot, rows: ['Release notes', 'New episode', 'Weekly update'].map(title => ({ title, token: 'sample' })) },
     })[type]);

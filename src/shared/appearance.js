@@ -27,6 +27,7 @@
   const ACCENT_PRESETS = Object.freeze(['#4db6ac', '#5b9df9', '#a78bfa', '#f472b6', '#fb7185', '#fb923c', '#facc15', '#4ade80']);
   const TEXT_SCALES = Object.freeze([100, 115, 125]);
   const IDLE_SCREEN_TIMES = Object.freeze({ 0: 'Off', 60: '1 minute', 180: '3 minutes', 300: '5 minutes', 600: '10 minutes' });
+  const CLOCK_FORMATS = Object.freeze({ locale: 'Profile locale', '12': '12-hour (AM/PM)', '24': '24-hour' });
   const DIM_LEVELS = Object.freeze({ 35: '35%', 55: '55%', 80: '80%', 100: 'Off' });
   const TELEMETRY_READOUTS = Object.freeze({ cpuReadout: 'CPU', ramReadout: 'RAM', gpuReadout: 'GPU' });
   const READOUT_FORMATS = Object.freeze({ number: 'Number', gauge: 'Gauge' });
@@ -54,6 +55,7 @@
     cpuMain: 'load',
     gpuMain: 'load',
     showClockSeconds: false,
+    clockFormat: 'locale',
     powerSaver: false,
     gamePowerSaver: false,
     cursorReturn: false,
@@ -80,12 +82,19 @@
     if (setting === 'theme') return typeof value === 'string' && Object.hasOwn(THEMES, value);
     if (setting === 'accent') return typeof value === 'string' && (value === '' || /^#[0-9a-f]{6}$/i.test(value));
     if (Object.hasOwn(LOOK_CHOICES, setting)) return typeof value === 'string' && Object.hasOwn(LOOK_CHOICES[setting], value);
+    if (setting === 'clockFormat') return typeof value === 'string' && Object.hasOwn(CLOCK_FORMATS, value);
     if (setting === 'textScale') return TEXT_SCALES.includes(value);
     if (setting === 'idleScreenSeconds') return Number.isInteger(value) && Object.hasOwn(IDLE_SCREEN_TIMES, value);
     if (setting === 'screenDim') return Number.isInteger(value) && Object.hasOwn(DIM_LEVELS, value);
     if (Object.hasOwn(TELEMETRY_READOUTS, setting)) return typeof value === 'string' && Object.hasOwn(READOUT_FORMATS, value);
     if (Object.hasOwn(TELEMETRY_MAIN, setting)) return typeof value === 'string' && Object.hasOwn(MAIN_READINGS, value);
     return Object.hasOwn(DEFAULT_APPEARANCE, setting) && typeof value === 'boolean';
+  }
+
+  /** @returns {Intl.DateTimeFormatOptions} */
+  function clockTimeOptions(format, seconds = false) {
+    const hourCycle = format === '12' ? 'h12' : format === '24' ? 'h23' : undefined;
+    return { hour: '2-digit', minute: '2-digit', second: seconds ? '2-digit' : undefined, hourCycle };
   }
 
   function normalizeAppearance(value) {
@@ -116,8 +125,8 @@
     }
   }
 
-  const api = { THEMES, PLAIN_THEMES, plainLook, KEY_STYLES, BACKDROPS, KEY_SHAPES, ICON_WEIGHTS, LOOK_CHOICES, LOOK_PRESETS, ACCENT_PRESETS, TEXT_SCALES, IDLE_SCREEN_TIMES, DIM_LEVELS, TELEMETRY_READOUTS, READOUT_FORMATS,
-    TELEMETRY_MAIN, MAIN_READINGS, TELEMETRY_LEVELS, telemetryLevel, DEFAULT_APPEARANCE, validAppearanceSetting, normalizeAppearance, applyAppearance };
+  const api = { THEMES, PLAIN_THEMES, plainLook, KEY_STYLES, BACKDROPS, KEY_SHAPES, ICON_WEIGHTS, LOOK_CHOICES, LOOK_PRESETS, ACCENT_PRESETS, TEXT_SCALES, IDLE_SCREEN_TIMES, CLOCK_FORMATS, DIM_LEVELS, TELEMETRY_READOUTS, READOUT_FORMATS,
+    clockTimeOptions, TELEMETRY_MAIN, MAIN_READINGS, TELEMETRY_LEVELS, telemetryLevel, DEFAULT_APPEARANCE, validAppearanceSetting, normalizeAppearance, applyAppearance };
   if (typeof module === 'object') module.exports = api;
   else window.LastraAppearance = api;
 }

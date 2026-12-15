@@ -2,7 +2,7 @@
 
 const { readJsonSettings, writeJsonSettings } = require('./json-settings-file');
 const { openSecret, sealSecrets } = require('./sealed-secret');
-const { normalizeLocation, readForecast, readSun, rounded, sunTimes } = require('./weather');
+const { normalizeLocation, readForecast, readSun, rounded, roundTemperature, temperatureUnit, sunTimes } = require('./weather');
 
 const WEATHER = ['open-meteo', 'openweather'];
 const QUOTES = ['yahoo', 'stooq', 'finnhub'];
@@ -86,7 +86,7 @@ function portableFeeds(raw) {
   const symbols = list(quotes.symbols, SYMBOL, MAX_SYMBOLS);
   return {version:1, enabled:raw.enabled !== false,
     views:{dashboard:raw.views?.dashboard !== false, stats:raw.views?.stats !== false},
-    weather:{provider:provider(weather.provider, WEATHER, 'open-meteo'), ...normalizeLocation(weather), place:placeName(weather.place)},
+    weather:{provider:provider(weather.provider, WEATHER, 'open-meteo'), temperatureUnit:temperatureUnit(weather.temperatureUnit), ...normalizeLocation(weather), place:placeName(weather.place)},
     quotes:{provider:provider(quotes.provider, QUOTES, 'yahoo'), symbols, labels:quoteLabels(quotes.labels,symbols)},
     currencies:{pairs:list(raw.currencies?.pairs,PAIR,MAX_PAIRS)}};
 }
@@ -143,6 +143,7 @@ class Feeds {
       views: { dashboard: this.allows('dashboard'), stats: this.allows('stats'), feeds: this.allows('feeds') },
       weather: {
         provider: provider(weather.provider, WEATHER, 'open-meteo'),
+        temperatureUnit: temperatureUnit(weather.temperatureUnit),
         ...(normalizeLocation(weather) ?? { latitude: null, longitude: null }),
         place: placeName(weather.place),
         hasKey: Boolean(secret(this.raw, 'weatherApiKey')),
@@ -168,7 +169,8 @@ class Feeds {
 
   setSettings(value = {}) {
     const oldWeather = this.settings().weather;
-    const weather = { provider: provider(value.weather?.provider ?? this.raw.weather?.provider, WEATHER, 'open-meteo') };
+    const weather = { provider: provider(value.weather?.provider ?? this.raw.weather?.provider, WEATHER, 'open-meteo'),
+      temperatureUnit: temperatureUnit(value.weather?.temperatureUnit ?? oldWeather.temperatureUnit) };
     const quotes = { provider: provider(value.quotes?.provider ?? this.raw.quotes?.provider, QUOTES, 'yahoo') };
     const location = value.weather ? normalizeLocation(value.weather) : normalizeLocation(this.raw.weather);
     if (value.weather && (value.weather.latitude !== '' || value.weather.longitude !== '') && !location) {
@@ -202,7 +204,7 @@ class Feeds {
     writeJsonSettings(this.file, next, { space: 2, failure: 'Could not save Feeds settings.' });
     sealSecrets(this.file, next, ['weatherApiKey', 'quotesApiKey'], this.log);
     this.raw = readRaw(this.file);
-    if (weather.provider !== oldWeather.provider || (weather.latitude ?? null) !== oldWeather.latitude
+    if (weather.provider !== oldWeather.provider || weather.temperatureUnit !== oldWeather.temperatureUnit || (weather.latitude ?? null) !== oldWeather.latitude
       || (weather.longitude ?? null) !== oldWeather.longitude) this.readings.weather = null;
     this.inFlight.clear();
     this.updatedAt = {};
@@ -320,14 +322,15 @@ class Feeds {
     const response = await this.fetch(url, { signal: AbortSignal.timeout(8_000) });
     if (!response.ok) throw new Error('OpenWeather is unavailable.');
     const body = await response.json();
-    const temperature = rounded(body?.main?.temp);
+    const unit = temperatureUnit(weather.temperatureUnit);
+    const temperature = roundTemperature(body?.main?.temp, unit);
     const condition = body?.weather?.[0];
     const label = condition?.main || 'Weather';
     if (temperature === null) throw new Error('OpenWeather did not return a temperature.');
     return {
-      temperature, label, line: `${temperature}° · ${label}`,
+      temperature, label, line: `${temperature}°${unit} · ${label}`,
       code: condition?.id, isDay: typeof condition?.icon === 'string' ? condition.icon.endsWith('d') : undefined,
-      low: rounded(body.main.temp_min), high: rounded(body.main.temp_max), feelsLike: rounded(body.main.feels_like),
+      low: roundTemperature(body.main.temp_min, unit), high: roundTemperature(body.main.temp_max, unit), feelsLike: roundTemperature(body.main.feels_like, unit),
       humidity: rounded(body.main.humidity), wind: rounded(body.wind?.speed * 3.6), windDirection: rounded(body.wind?.deg),
       pressure: rounded(body.main.pressure), cloudCover: rounded(body.clouds?.all),
       sun: sunTimes(body.sys?.sunrise, body.sys?.sunset), timezoneOffset: rounded(body.timezone),

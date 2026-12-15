@@ -47,7 +47,7 @@ test('sunrise service times become daylight markers', async () => {
 test('weather location and forecast stay within the published Open-Meteo fields', async () => {
   assert.equal(normalizeLocation({ latitude: '45.47', longitude: 9.18 }).latitude, 45.47);
   assert.equal(normalizeLocation({ latitude: 91, longitude: 0 }), null);
-  assert.equal(forecastLine({ current: { temperature_2m: 18.2, weather_code: 2 } }), '18° · Cloudy');
+  assert.equal(forecastLine({ current: { temperature_2m: 18.2, weather_code: 2 } }), '18°C · Cloudy');
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lastra-weather-'));
   const updates = [];
   const weather = new WeatherMonitor(path.join(directory, 'weather.json'), {
@@ -55,8 +55,8 @@ test('weather location and forecast stay within the published Open-Meteo fields'
     fetch: async () => ({ ok: true, json: async () => ({ current: { temperature_2m: 7.4, weather_code: 71 } }) }),
   });
   assert.equal(weather.setLocation({ latitude: 45, longitude: 9 }).location.longitude, 9);
-  assert.equal((await weather.refresh()).line, '7° · Snow');
-  assert.deepEqual(updates.slice(0, 2), ['', '7° · Snow']);
+  assert.equal((await weather.refresh()).line, '7°C · Snow');
+  assert.deepEqual(updates.slice(0, 2), ['', '7°C · Snow']);
   weather.setLocation({ latitude: '', longitude: '' });
   assert.equal(fs.existsSync(path.join(directory, 'weather.json')), false);
 });
