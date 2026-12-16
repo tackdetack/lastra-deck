@@ -357,7 +357,7 @@
 }
 #stage[data-pet-expanded][data-view-only] { padding: 0; }
 #stage[data-pet-expanded] #view-only-status { z-index: 3; inset: 16px auto auto 30px; }
-#stage[data-pet-expanded] > :is(#panel, #deck-audio-controls, #home-page, #dashboard-switch, #widget-bar) { display: none; }
+#stage[data-pet-expanded] > :is(#panel, #deck-audio-controls, #home-page, #dashboard-switch, #world-monitor-open, #widget-bar) { display: none; }
 #stage[data-pet-expanded] #deck {
   grid-area: 1 / 1 / -1 / -1;
   grid-template-rows: minmax(0, 1fr);

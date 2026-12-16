@@ -12,6 +12,7 @@
 
   function topic(type, settings) {
     const share = window.LastraWidgetProviders.information;
+    if (['market-watch','sports-scores','world-news'].includes(type)) return share(type, () => api.readWidgetSource(type, 0));
     if (type === 'simhub') return share('simhub', () => api.readWidgetSource('simhub', 0));
     if (type === 'world-clock') return share('clock', Date.now);
     if (type === 'next-event') return share('agenda', async () => (await api.dashboardAgenda({ type: 'read' })).state);
@@ -33,6 +34,23 @@
         note: date.toLocaleDateString([], { timeZone, weekday: 'short', day: 'numeric', month: 'short' }) };
     }
     if (!sample) return missing;
+    if (type === 'market-watch') {
+      const rows = window.LastraStockSort.stockRows(sample, settings.order).slice(0, settings.count);
+      const fmt = value => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 }) : '—';
+      return rows.length ? { title, at: sample.updatedAt, stale: Boolean(sample.updatedAt && Date.now() - sample.updatedAt > 3600000),
+        rows: rows.map(item => ({ title: item.symbol + ' · ' + (!item.error && Number.isFinite(item.price) ? (item.currency ? item.currency + ' ' : '') + fmt(item.price) : 'Unavailable'),
+          change: !item.error && Number.isFinite(item.change) ? (item.change > 0 ? '+' : '') + fmt(item.change) + '%' : '',
+          direction: item.change > 0 ? 'up' : item.change < 0 ? 'down' : 'flat' })) } : { title, value: t('Add stock symbols in Market data') };
+    }
+    if (type === 'sports-scores' || type === 'world-news') {
+      const sports = type === 'sports-scores';
+      const sources = sports ? sample.scores : sample.news;
+      if (!sources?.length) return { title, value: t('Configure World Monitor') };
+      const rows = sports ? sources.flatMap(source => source.games.map(game => ({ title: game.away.team + ' ' + game.away.score + ' · ' + game.home.team + ' ' + game.home.score + ' · ' + game.status })))
+        : sources.flatMap(source => source.rows.map(row => ({ title: source.label + ' · ' + row.title })));
+      return { title, stale: sources.some(source => source.status === 'stale'),
+        ...(rows.length ? { rows: rows.slice(0, settings.count) } : { value: t(sources.every(source => source.status === 'unavailable') ? 'Unavailable' : 'No matching entries') }) };
+    }
     if (type === 'next-event') {
       const event = sample.event;
       if (!event) return { title, value: t(({ setup: 'Connect a calendar', empty: 'No upcoming events' })[sample.status] ?? 'Unavailable'),
@@ -165,6 +183,12 @@
             item.textContent = t('Entry unavailable');
           }, { className: 'widget-info-row', disabled: stale || preview }) : element('div', 'widget-info-row', row.title);
           item.title = row.title;
+          if (row.change) {
+            item.classList.add('widget-market-row');
+            const change = element('strong', 'widget-market-change', row.change);
+            change.dataset.direction = row.direction;
+            item.append(change);
+          }
           list.append(item);
         }
         root.append(list);
@@ -184,6 +208,9 @@
       forecast: [0, 1, 2].map(index => ({ index, low: 10 + index, high: 18 + index, label: 'Cloudy' })) };
     widget.draw(({ simhub: { status: 'ready', gear: '4', rpm: 6350, fuel: 28.5, delta: -0.216, flags: ['yellow'] }, weather: { weather }, forecast: { weather }, 'world-clock': now,
       'next-event': { source: 'outlook', event: { title: 'Project review', startAt: now + 900000, endAt: now + 2700000, join: 'sample' } },
+      'market-watch': { symbols: ['AAPL','MSFT','NVDA'], rows: [{ symbol: 'AAPL', price: 100, change: 1.2 }, { symbol: 'MSFT', price: 200, change: -0.5 }, { symbol: 'NVDA', price: 125, change: 0 }], updatedAt: now },
+      'sports-scores': { scores: [{ status: 'ready', games: [{ away: { team: 'NYK', score: '101' }, home: { team: 'BOS', score: '98' }, status: 'Q4' }] }] },
+      'world-news': { news: [{ label: 'Sample news', status: 'ready', rows: [{ title: 'Market opening briefing' }, { title: 'Technology news' }] }] },
       'air-quality': { label: 'Torino', eu: 24, us: 42 }, 'json-value': { label: 'Slot ' + settings.slot, value: '38%' },
       'feed-list': { label: 'Slot ' + settings.slot, rows: ['Release notes', 'New episode', 'Weekly update'].map(title => ({ title, token: 'sample' })) },
     })[type]);

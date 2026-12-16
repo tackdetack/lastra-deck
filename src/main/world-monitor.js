@@ -5,6 +5,7 @@ const { readResponseText } = require('./response-text');
 const { entries } = require('./widget-sources');
 const { isPrivateHost } = require('./private-host');
 const { normalizeEntry } = require('./web-embed-config');
+const { normalizeMarketAlerts } = require('./market-alerts');
 
 const LEAGUES = Object.freeze({ NFL: 'football/nfl', NBA: 'basketball/nba', MLB: 'baseball/mlb', NHL: 'hockey/nhl' });
 const BOARDS = ['stocks', 'scores', 'news', 'video'];
@@ -54,8 +55,18 @@ function normalizeWorld(raw = {}) {
     if (!/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/.test(entry.external)) throw Error('Enter a YouTube video or live stream link.');
     url = entry.external;
   }
+  const rawChannels = video.channels ?? [];
+  if (!Array.isArray(rawChannels) || rawChannels.length > 6) throw Error('Use up to six additional live video channels.');
+  const channels = rawChannels.map(channel => {
+    const label = clean(channel?.name, 80);
+    if (!label) throw Error('Enter a channel name.');
+    const entry = normalizeEntry({ id: 'world-live', name: label, kind: 'youtube', url: channel.url });
+    if (!/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/.test(entry.external)) throw Error('Enter a YouTube video or live stream link.');
+    return { source: 'youtube', name: label, url: entry.external };
+  });
+  if (new Set(channels.map(item => item.url)).size !== channels.length) throw Error('Enter unique live video URLs.');
   return { version: 1, boards, leagues: [...new Set(leagues)], teams: [...new Set(teams.map(team => team.toUpperCase()))],
-    news: sources, video: { source: video.source, name, url, autoplay: video.autoplay === true } };
+    news: sources, alerts: normalizeMarketAlerts(raw.alerts), video: { source: video.source, name, url, autoplay: video.autoplay === true, channels } };
 }
 
 function scoreboard(data, teams = []) {
@@ -100,6 +111,7 @@ class WorldMonitor {
       return normalizeWorld(data);
     }, fallback: () => normalizeWorld() });
     this.cache = new Map();
+    this.selectedVideo = 0;
   }
 
   settings() { return this.current; }
@@ -109,7 +121,29 @@ class WorldMonitor {
     writeJsonSettings(this.file, next, { space: 2, failure: 'Could not save World Monitor settings.' });
     this.current = next;
     this.cache.clear();
+    this.selectedVideo = 0;
     return next;
+  }
+
+  videoChannels() {
+    const { video } = this.current;
+    const base = [{ source: 'bloomberg', name: 'Bloomberg Television', url: '' }];
+    if (video.source === 'youtube') base.unshift({ source: video.source, name: video.name, url: video.url });
+    for (const channel of video.channels) if (!base.some(item => item.url === channel.url)) base.push(channel);
+    return base;
+  }
+
+  chooseVideo(index) {
+    if (!this.current.boards.video || !Number.isInteger(index) || index < 0 || index >= this.videoChannels().length) return false;
+    this.selectedVideo = index;
+    return true;
+  }
+
+  videoSummary() {
+    const channels = this.videoChannels();
+    const selected = channels[this.selectedVideo];
+    return { name: selected.name, autoplay: this.current.video.autoplay, selected: this.selectedVideo,
+      channels: channels.map(({ name }) => name) };
   }
 
   async request(url, limit = 1024 * 1024) {
@@ -134,24 +168,24 @@ class WorldMonitor {
       value: freshEnough ? item.value : null };
   }
 
-  async snapshot() {
+  async snapshot(only = {}) {
     const config = this.current;
     const [scores, news] = await Promise.all([
-      Promise.all((config.boards.scores ? config.leagues : []).map(async league => {
+      Promise.all((config.boards.scores && only.scores !== false ? config.leagues : []).map(async league => {
         const result = await this.sample('sports:' + league, 60000, async () => {
           const data = JSON.parse(await this.request('https://site.api.espn.com/apis/site/v2/sports/' + LEAGUES[league] + '/scoreboard?limit=100'));
           return scoreboard(data, config.teams);
         });
         return { league, status: result.status, updatedAt: result.updatedAt, games: result.value ?? [] };
       })),
-      Promise.all((config.boards.news ? config.news : []).map(async source => {
+      Promise.all((config.boards.news && only.news !== false ? config.news : []).map(async source => {
         const result = await this.sample('news:' + source.url, 300000, async () => entries(await this.request(source.url, 512 * 1024), { ...source, filter: '' }));
         return { label: source.label, status: result.status, updatedAt: result.updatedAt,
           rows: (result.value ?? []).map(({ title, token }) => ({ title, token })) };
       })),
     ]);
-    if (config !== this.current) return this.snapshot();
-    return { boards: config.boards, scores, news, video: { name: config.video.name, autoplay: config.video.autoplay } };
+    if (config !== this.current) return this.snapshot(only);
+    return { boards: config.boards, scores, news, video: this.videoSummary() };
   }
 
   async openNews(token) {
@@ -169,14 +203,15 @@ class WorldMonitor {
   async videoEntry() {
     const config = this.current;
     if (!config.boards.video) throw Error('Live video is disabled.');
-    const video = config.video;
+    const selection = this.selectedVideo;
+    const video = this.videoChannels()[selection];
     let url = video.url;
     if (video.source === 'bloomberg') {
       const result = await this.sample('bloomberg:video', 600000, async () => bloombergVideo(JSON.parse(
         await this.request('https://api.worldmonitor.app/api/bootstrap?keys=liveVideoResolved&public=1')), this.now()));
       url = 'https://www.youtube.com/watch?v=' + (result.value ?? BLOOMBERG_FALLBACK);
     }
-    if (config !== this.current) throw Error('Video settings changed.');
+    if (config !== this.current || selection !== this.selectedVideo) throw Error('Video settings changed.');
     const entry = normalizeEntry({ id: 'world-live', name: video.name, kind: 'youtube', url });
     const player = new URL(entry.url);
     player.searchParams.set('autoplay', '1');
@@ -186,7 +221,7 @@ class WorldMonitor {
 
   async openVideo() {
     if (!this.current.boards.video) return false;
-    const video = this.current.video;
+    const video = this.videoChannels()[this.selectedVideo];
     await this.openExternal(video.source === 'bloomberg' ? 'https://www.youtube.com/@markets/live' : video.url);
     return true;
   }

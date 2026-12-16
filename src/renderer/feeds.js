@@ -205,7 +205,9 @@
       appendRow(body, rowLabel('Mkt cap', t('Total market cap')), ...items.map(marketCapCell));
     }
     paintCapTotal(table, items);
+    const offset = board.scrollLeft;
     board.replaceChildren(table);
+    board.scrollLeft = offset;
   }
 
   function show(snapshot) {
@@ -248,9 +250,10 @@
     const quoteError = quotes.find(({ symbol, error }) => !symbol && error);
     if (quoteError) status.textContent = t(quoteError.error);
     const items = [
-      ...quotes.filter(({ symbol }) => symbol).map((item) => ({ ...item, title: item.symbol, name: labels[item.symbol] })),
+      ...(snapshot.quotes?.symbols ?? quotes.filter(({ symbol }) => symbol).map(({ symbol }) => symbol))
+        .map(symbol => ({ symbol, ...quotes.find(row => row.symbol === symbol), title: symbol, name: labels[symbol] })),
       ...currencies.filter(({ pair }) => pair).map((item) => ({ ...item, title: `${item.pair.slice(0, 3)}/${item.pair.slice(3)}` })),
-    ].slice(0, 8);
+    ];
     paintBoard(items);
   }
 

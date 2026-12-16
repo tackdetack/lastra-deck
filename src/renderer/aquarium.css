@@ -23,7 +23,7 @@
 
 #stage[data-aquarium] #corner-clock { color: #f3fbff; text-shadow: 0 2px 14px #021019; }
 #stage[data-aquarium] #corner-date { color: #d5ebf2; }
-#stage[data-aquarium] :is(#dashboard-switch, #home-page, .dashboard-audio-buttons button):not([data-state='muted'], [data-state='mixed']) {
+#stage[data-aquarium] :is(#dashboard-switch, #home-page, #world-monitor-open, .dashboard-audio-buttons button):not([data-state='muted'], [data-state='mixed']) {
   background: rgb(8 30 40 / 83%);
   border-color: rgb(190 229 242 / 42%);
   color: #e7f7fb;

@@ -33,7 +33,23 @@
 .world-card[data-board='news'] { flex-grow: 1.2; }
 .world-card h3 { margin: 0; font-size: calc(30px * var(--text-scale)); font-weight: 650; line-height: 1.15; }
 .world-note { color: var(--muted-text); font-size: calc(19px * var(--text-scale)); margin: 0; line-height: 1.3; }
-.world-list { min-height: 0; overflow: auto; touch-action: pan-y; scrollbar-width: thin; }
+.world-stocks-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+#world-stocks-sort, #world-video-channel {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid rgb(127 127 127 / 35%);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--surface, #282b30);
+  font: inherit;
+  font-size: calc(20px * var(--text-scale));
+  cursor: pointer;
+}
+.world-stock-identity { min-width: 0; }
+.world-row > div:last-child { text-align: right; }
+.world-list { min-height: 0; overflow: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; }
 .world-list h4 { margin: 14px 0 6px; font-size: calc(20px * var(--text-scale)); color: var(--muted-text); }
 .world-list h4:first-child { margin-top: 0; }
 .world-row {

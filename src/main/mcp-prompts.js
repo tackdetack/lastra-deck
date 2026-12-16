@@ -3,7 +3,7 @@
 
 const PROJECT = { name: 'project', description: 'Project or workflow to inspect.' };
 const GOAL = { name: 'goal', description: 'Outcome or question for the review.' };
-const ACTIVITY = { name: 'activity', description: 'One of main, work, meeting, gaming, streaming, or monitoring.' };
+const ACTIVITY = { name: 'activity', description: 'One of main, work, meeting, gaming, streaming, focus, markets, music, development, presentation, personal, or monitoring.' };
 const PROVIDER = { name: 'provider', description: 'One of audio or obs.' };
 
 const WORKFLOWS = new Map([
@@ -47,7 +47,7 @@ const WORKFLOWS = new Map([
 const PROMPTS = Array.from(WORKFLOWS, ([name, { description, arguments: args }]) => ({
   name, description, ...(args.length ? { arguments: args } : {}),
 }));
-const ACTIVITIES = new Set(['main', 'work', 'meeting', 'gaming', 'streaming', 'monitoring']);
+const ACTIVITIES = new Set(['main', 'work', 'meeting', 'gaming', 'streaming', 'focus', 'markets', 'music', 'development', 'presentation', 'personal', 'monitoring']);
 const PROVIDERS = new Set(['audio', 'obs']);
 
 function promptResult(name, args = {}) {

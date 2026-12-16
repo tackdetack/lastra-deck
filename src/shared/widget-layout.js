@@ -4,9 +4,9 @@
   const { DEFAULT_CHOICES } = typeof module === 'object' ? require('./decisions') : window.LastraDecisions;
   const MAX_WIDGETS = 12;
   const BAR_GRID = Object.freeze({ cols: 6, rows: 1 });
-  const SIDEBAR_GRID = Object.freeze({ cols: 4, rows: 1 });
+  const SIDEBAR_GRID = Object.freeze({ cols: 4, rows: 2 });
   const SIDEBAR_WIDGET_TYPES = Object.freeze(['spotify', 'now-playing', 'next-event', 'weather', 'forecast',
-    'world-clock', 'air-quality', 'system-metric', 'feed-list', 'json-value', 'audio-fader']);
+    'world-clock', 'market-watch', 'sports-scores', 'world-news', 'air-quality', 'system-metric', 'feed-list', 'json-value', 'audio-fader']);
   const VIEW_GRID = Object.freeze({ cols: 4, rows: 4 });
   const mediaFields = {
     appearance: { label: 'Appearance', value: 'compact', choices: { compact: 'Compact', expanded: 'Expanded' } },
@@ -67,6 +67,13 @@
     weather: information('Weather', 'Feeds', 'Current temperature and conditions.', locationHelp),
     forecast: information('Forecast', 'Feeds', 'Daily lows, highs and conditions. Open-Meteo includes three days.', locationHelp,
       { days: { label: 'Days', value: 3, min: 1, max: 3 } }),
+    'market-watch': information('Stock watchlist', 'Market quotes', 'Watch prices and daily percentage moves in your saved watchlist.',
+      'Add stocks in Settings → Market data.', { count: { label: 'Stocks', value: 8, min: 1, max: 24 },
+        order: { label: 'Sort', value: 'watchlist', choices: { watchlist: 'Watchlist order', name: 'Name A to Z', symbol: 'Ticker A to Z', gainers: 'Biggest gainers', losers: 'Biggest losers' } } }),
+    'sports-scores': information('Sports scores', 'World Monitor', 'Show live and scheduled games for selected leagues and teams.',
+      'Enable sports and choose leagues in Settings → World Monitor.', { count: { label: 'Games', value: 5, min: 1, max: 12 } }),
+    'world-news': information('World news', 'World Monitor', 'Show headlines from your configured news sources.',
+      'Enable news and choose RSS feeds in Settings → World Monitor.', { count: { label: 'Headlines', value: 5, min: 1, max: 12 } }),
     'world-clock': information('World clock', 'System clock', 'Time and date in another city.', 'Choose a time zone.', {
       zone: { label: 'Time zone', value: 'local', choices: { local: 'Local', UTC: 'UTC', ...zones } },
       format: { label: 'Clock', value: '24', choices: { 12: '12 hours', 24: '24 hours' } },

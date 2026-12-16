@@ -11,7 +11,7 @@ const SETTINGS = ['deck-appearance.json', 'deck-navigation.json', 'interface-lan
   'workspaces.json', 'watchlist.json', 'streaming-watchlist.json', 'snippets.json', 'audio-presets.json',
   'audio-pins.json', 'deck-page-lists.json', 'service-checks.json', 'hardware-thresholds.json', 'activity-rules.json',
   'monitoring.json', 'stats-selection.json'];
-const EXTRA = /^(?:profile(?:-(?:main|work|meeting|gaming|streaming))?|deck-shortcuts-[a-f0-9]{16}|deck-page-lists-[a-f0-9]{16})\.json$/;
+const EXTRA = /^(?:profile(?:-(?:main|work|meeting|gaming|streaming|focus|markets|music|development|presentation|personal))?|deck-shortcuts-[a-f0-9]{16}|deck-page-lists-[a-f0-9]{16})\.json$/;
 const allowed = name => SETTINGS.includes(name) || EXTRA.test(name);
 const MAX_BYTES = 16 * 1024 * 1024;
 const pendingName = 'configuration-restore.pending';

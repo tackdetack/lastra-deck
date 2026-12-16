@@ -147,6 +147,10 @@
         <path d="M8.2 11.8h.1m3.4-4.1 1.1-3 2.6 4.5"/>
       </svg>
     </button>
+    <button id="world-monitor-open" class="dashboard-icon-button" type="button" aria-label="World Monitor" title="World Monitor"
+      aria-controls="world-monitor-panel" aria-pressed="false" hidden>
+      <svg class="dashboard-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+    </button>
     <button id="home-page" class="dashboard-icon-button" type="button" aria-label="Home" title="Home" disabled>
       <svg class="dashboard-icon" viewBox="0 0 24 24" aria-hidden="true">
         <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>
@@ -649,7 +653,7 @@
       </header>
       <div id="world-boards">
         <article class="world-card world-video" data-board="video">
-          <h3 id="world-video-name">Bloomberg Television</h3>
+          <div class="world-stocks-header"><h3 id="world-video-name">Live TV</h3><select id="world-video-channel" aria-label="Live channel"><option>Bloomberg Television</option></select></div>
           <div id="world-video-viewport"><span>Start live video</span></div>
           <div class="world-video-controls">
             <button type="button" id="world-video-play">Play video</button>
@@ -658,7 +662,17 @@
           <p id="world-video-status" class="world-note" role="status">Starts muted</p>
         </article>
         <article class="world-card" data-board="stocks">
-          <h3>Stocks</h3><p id="world-stocks-status" class="world-note"></p>
+          <div class="world-stocks-header">
+            <h3>Stocks</h3>
+            <select id="world-stocks-sort" aria-label="Sort stocks">
+              <option value="watchlist">Watchlist order</option>
+              <option value="name">Name A to Z</option>
+              <option value="symbol">Ticker A to Z</option>
+              <option value="gainers">Biggest gainers</option>
+              <option value="losers">Biggest losers</option>
+            </select>
+          </div>
+          <p id="world-stocks-status" class="world-note"></p>
           <div id="world-stocks" class="world-list"></div>
         </article>
         <article class="world-card" data-board="scores">
@@ -991,6 +1005,7 @@
   <script src="virtual-dial.js"></script>
   <script src="now-playing.js"></script>
   <script src="player-wave.js"></script>
+  <script src="../shared/stock-sort.js"></script>
   <script src="widget-info.js"></script>
   <script src="media-frames.js"></script>
   <script src="touch-tools.js"></script>

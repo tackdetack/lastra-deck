@@ -116,8 +116,12 @@ test('feeds chooses a weather provider, keeps the API key out of the deck snapsh
   assert.equal(places[0].name, 'Milan, Lombardy, Italy');
   const found = await feeds.searchSymbols('Apple');
   assert.equal(found[0].symbol, 'AAPL.US');
-  const capped = feeds.setSettings({ quotes: { provider: 'yahoo', symbols: Array.from({ length: 20 }, (_, index) => `S${index}`), labels: { S0: 'First' } } });
-  assert.equal(capped.quotes.symbols.length, 12);
+  const capped = feeds.setSettings({ quotes: { provider: 'yahoo', symbols: Array.from({ length: 30 }, (_, index) => `S${index}`), labels: { S0: 'First', S23: 'Last allowed' } } });
+  assert.equal(capped.quotes.symbols.length, 24);
+  assert.deepEqual(capped.limits, { symbols: 24, pairs: 6 });
+  assert.equal(capped.quotes.labels.S23, 'Last allowed');
+  assert.equal(new Feeds(path.join(folder, 'feeds.json')).settings().quotes.symbols.length, 24);
+  assert.equal(portableFeeds(capped).quotes.symbols.length, 24);
   assert.equal(capped.quotes.labels.S0, 'First');
 });
 

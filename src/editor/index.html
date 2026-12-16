@@ -93,22 +93,25 @@
       </div>
       <div class="settings-nav-group">
         <p class="settings-nav-label">Deck</p>
+        <button type="button" data-settings-section="command-dashboard-settings" aria-controls="command-dashboard-settings"><svg class="nav-icon" aria-hidden="true"><use href="#i-dashboard"/></svg><span>Dashboard builder</span></button>
         <button type="button" data-settings-section="deck-view-settings" aria-controls="deck-view-settings"><svg class="nav-icon" aria-hidden="true"><use href="#i-dashboard"/></svg><span>Deck views</span></button>
         <button type="button" data-settings-section="appearance-settings" aria-controls="appearance-settings"><svg class="nav-icon" aria-hidden="true"><use href="#i-display"/></svg><span>Display</span></button>
         <button type="button" data-settings-section="behavior-settings" aria-controls="behavior-settings"><svg class="nav-icon" aria-hidden="true"><use href="#i-behavior"/></svg><span>Deck behavior</span></button>
         <button type="button" data-settings-section="deck-shortcut-settings" aria-controls="deck-shortcut-settings"><svg class="nav-icon" aria-hidden="true"><use href="#i-keys"/></svg><span>Deck keys</span></button>
       </div>
       <div class="settings-nav-group">
-        <p class="settings-nav-label">Views</p>
+        <p class="settings-nav-label">Views and optional features</p>
         <button type="button" data-settings-section="pet-settings" aria-controls="pet-settings"><svg class="nav-icon" aria-hidden="true"><use href="#i-pet"/></svg><span>Deck pet</span></button>
         <button type="button" data-settings-section="aquarium-settings" aria-controls="aquarium-settings"><svg class="nav-icon" aria-hidden="true"><use href="#i-habitat"/></svg><span>Habitats</span></button>
-        <button type="button" data-settings-section="dashboard-settings" aria-controls="dashboard-settings"><svg class="nav-icon" aria-hidden="true"><use href="#i-dashboard"/></svg><span>Dashboard</span></button>
+        <button type="button" data-settings-section="dashboard-settings" aria-controls="dashboard-settings"><svg class="nav-icon" aria-hidden="true"><use href="#i-dashboard"/></svg><span>Calendar and dashboard</span></button>
         <button type="button" data-settings-section="tool-settings" aria-controls="tool-settings"><svg class="nav-icon" aria-hidden="true"><use href="#i-tools"/></svg><span>Tools</span></button>
       </div>
       <div class="settings-nav-group">
-        <p class="settings-nav-label">Data and integrations</p>
+        <p class="settings-nav-label">Integrations</p>
         <button type="button" data-settings-section="stats-settings" aria-controls="stats-settings"><svg class="nav-icon" aria-hidden="true"><use href="#i-stats"/></svg><span>Stats</span></button>
-        <button type="button" data-settings-section="feeds-settings-panel" aria-controls="feeds-settings-panel"><svg class="nav-icon" aria-hidden="true"><use href="#i-feeds"/></svg><span>Integrations</span></button>
+        <button type="button" data-settings-section="feeds-settings-panel" aria-controls="feeds-settings-panel"><svg class="nav-icon" aria-hidden="true"><use href="#i-feeds"/></svg><span>Market data and weather</span></button>
+        <button type="button" data-settings-section="world-monitor-settings-panel" aria-controls="world-monitor-settings-panel"><svg class="nav-icon" aria-hidden="true"><use href="#i-feeds"/></svg><span>World Monitor</span></button>
+        <button type="button" data-settings-section="widget-source-settings" aria-controls="widget-source-settings"><svg class="nav-icon" aria-hidden="true"><use href="#i-tools"/></svg><span>Custom data sources</span></button>
         <button type="button" data-settings-section="production-settings" aria-controls="production-settings"><svg class="nav-icon" aria-hidden="true"><use href="#i-obs"/></svg><span>OBS production</span></button>
       </div>
       <div class="settings-nav-group">
@@ -140,6 +143,22 @@
           <div class="overview-hero-actions">
             <button type="button" id="overview-edit-keys"><svg class="nav-icon" aria-hidden="true"><use href="#i-editor"/></svg><span>Edit Deck Keys</span></button>
             <button type="button" id="overview-reload"><svg class="nav-icon" aria-hidden="true"><use href="#i-reload"/></svg><span>Reload deck</span></button>
+          </div>
+        </section>
+        <section class="deck-settings-card" aria-labelledby="command-settings-heading">
+          <h3 id="command-settings-heading" tabindex="-1">Manage your command center</h3>
+          <div class="command-quick-links">
+            <button type="button" data-command-settings="command-dashboard-settings">Build a dashboard</button>
+            <button type="button" data-command-settings="deck-view-settings">Navigation and visible views</button>
+            <button type="button" data-command-settings="appearance-settings" data-command-target="clock-settings-heading">Clock and display</button>
+            <button type="button" data-command-settings="behavior-settings" data-command-target="deck-activity-heading">Activity modes and context rules</button>
+            <button type="button" data-command-settings="dashboard-settings" data-command-target="outlook-calendar-heading">Outlook and calendar</button>
+            <button type="button" data-command-settings="feeds-settings-panel" data-command-target="feeds-quotes-heading">Stocks and market data</button>
+            <button type="button" data-command-settings="world-monitor-settings-panel">Sports, news and live TV</button>
+            <button type="button" data-command-settings="widget-source-settings">Custom API and RSS widgets</button>
+            <button type="button" id="command-connections">GitHub, Home Assistant and other integrations</button>
+            <button type="button" data-command-settings="stats-settings" data-command-target="stats-watch-heading">Monitoring and status checks</button>
+            <button type="button" data-command-settings="general-settings" data-command-target="configuration-heading">Configuration backup</button>
           </div>
         </section>
         <section class="deck-settings-card" aria-labelledby="overview-show-heading">
@@ -188,6 +207,14 @@
             <svg class="nav-icon overview-go" aria-hidden="true"><use href="#i-arrow"/></svg>
           </button>
         </div>
+      </section>
+      <section id="command-dashboard-settings" data-settings-panel aria-labelledby="command-dashboard-heading" hidden>
+        <div class="settings-page-heading"><h2 id="command-dashboard-heading" tabindex="-1">Dashboard builder</h2><p>Create dashboard pages on your current profile and customize them from the visual editor.</p></div>
+        <section class="deck-settings-card command-builder" aria-labelledby="command-builder-heading">
+          <div class="overview-card-heading"><h3 id="command-builder-heading" tabindex="-1">Build a dashboard</h3><p class="muted">Add a resizable starter page to your current profile. Every tile and button is editable, and existing pages stay unchanged.</p></div>
+          <div id="command-dashboard-templates" class="command-template-grid"></div>
+          <p id="command-dashboard-status" class="settings-status" role="status"></p>
+        </section>
       </section>
       <section id="general-settings" data-settings-panel aria-labelledby="general-settings-heading">
         <div class="settings-page-heading">
@@ -661,10 +688,10 @@
         </form>
       </section>
       <section id="feeds-settings-panel" data-settings-panel aria-labelledby="feeds-settings-heading" hidden>
-        <div class="settings-page-heading"><h2 id="feeds-settings-heading" tabindex="-1">Integrations</h2><p>Configure the data sources shown in Feeds and World Monitor. Choose which deck views appear in Deck views.</p></div>
+        <div class="settings-page-heading"><h2 id="feeds-settings-heading" tabindex="-1">Market data and weather</h2><p>Manage shared weather, stock and currency providers for all dashboards.</p></div>
         <section id="feeds-settings" class="deck-settings-card" aria-label="Weather and market data">
           <h3>Weather and market data</h3>
-          <p class="muted">The Quotes watchlist supplies stocks to both Feeds and World Monitor.</p>
+          <p class="muted">Add up to 24 stock symbols. The watchlist is shared by Feeds and World Monitor.</p>
           <fieldset id="feeds-fields" data-settings-panes disabled aria-label="Feeds options">
             <section class="feeds-block" data-settings-pane="Weather" aria-labelledby="feeds-weather-heading">
               <h4 id="feeds-weather-heading" tabindex="-1">Weather</h4>
@@ -711,20 +738,27 @@
                 <button id="feeds-currency-add" type="button">Add pair</button>
               </div>
               <ul id="feeds-currency-list" class="feeds-chips"></ul>
-              <p class="muted">Quotes and currency pairs share 8 columns. Currency rates do not need an API key.</p>
+              <p class="muted">Add up to six currency pairs separately from stocks. Scroll across the market table to see all entries. Currency rates do not need an API key.</p>
             </section>
           </fieldset>
           <div class="settings-form-actions"><button id="feeds-save" type="button" class="primary" data-settings-save aria-keyshortcuts="Control+S" title="Save feeds (Ctrl+S)" disabled>Save weather and markets</button><p id="feeds-status" class="settings-status" role="status"></p></div>
         </section>
+      </section>
+      <section id="world-monitor-settings-panel" data-settings-panel aria-labelledby="world-monitor-page-heading" hidden>
+        <div class="settings-page-heading"><h2 id="world-monitor-page-heading" tabindex="-1">World Monitor</h2><p>Manage news, sports and live television.</p></div>
+        <div class="command-quick-links"><button type="button" data-command-settings="feeds-settings-panel" data-command-target="feeds-quotes-heading">Edit stock watchlist</button><button type="button" data-command-settings="deck-view-settings">Show or hide World Monitor</button></div>
         <form id="world-monitor-settings-form" class="deck-settings-card" inert>
           <h3 id="world-monitor-settings-heading" tabindex="-1">World Monitor</h3>
-          <p class="muted">Choose the cards displayed in World Monitor. Stock quotes use the Quotes watchlist above.</p>
+          <p class="muted">Choose the cards displayed in World Monitor. Stock quotes use your shared watchlist in Market data and weather.</p>
           <div class="feeds-toggles">
             <label class="check"><input type="checkbox" name="stocks">Stocks</label>
             <label class="check"><input type="checkbox" name="scores">Sports scores</label>
             <label class="check"><input type="checkbox" name="news">News feeds</label>
             <label class="check"><input type="checkbox" name="video">Live video</label>
           </div>
+          <h4 id="world-monitor-alerts-heading" tabindex="-1">Market price alerts</h4>
+          <label class="field">Thresholds<textarea name="alerts" rows="4" maxlength="2400" spellcheck="false" placeholder="SYMBOL | above | 100"></textarea></label>
+          <p class="muted">Optional. One rule per line as SYMBOL | above or below | price in the quote's currency. Up to 24 rules. Alerts appear in the Lastra Apps → Alerts inbox when a fresh received quote meets the threshold. Quotes may be delayed; this is not a trading or real-time notification system.</p>
           <h4 id="world-monitor-scores-heading" tabindex="-1">Sports scores</h4>
           <p class="muted">ESPN scoreboard data. Choose leagues and optionally filter to team abbreviations.</p>
           <div class="feeds-toggles">
@@ -743,10 +777,24 @@
             <label class="field">Channel name<input name="videoName" maxlength="80" autocomplete="off"></label>
             <label class="field">YouTube video or live URL<input name="videoUrl" type="url" maxlength="2048" autocomplete="off" spellcheck="false"></label>
           </div>
+          <label class="field">Additional live channels<textarea name="channels" rows="4" maxlength="13000" spellcheck="false" placeholder="Channel name | https://www.youtube.com/watch?v=..."></textarea></label>
+          <p class="muted">Add up to six named YouTube video or live links, one per line. Bloomberg is always available in the live TV selector.</p>
           <label class="check"><input type="checkbox" name="autoplay">Start video automatically when opening World Monitor (muted)</label>
           <p class="muted">Bloomberg uses World Monitor's public live video directory when available. If the broadcaster blocks embedding or changes streams, open the official channel.</p>
-          <div class="settings-form-actions"><button type="submit" class="primary">Save World Monitor</button><p id="world-monitor-settings-status" class="settings-status" role="status"></p></div>
+          <div class="settings-form-actions"><button type="submit" class="primary" data-settings-save>Save World Monitor</button><p id="world-monitor-settings-status" class="settings-status" role="status"></p></div>
         </form>
+      </section>
+      <section id="widget-source-settings" data-settings-panel aria-labelledby="widget-source-heading" hidden>
+        <div class="settings-page-heading"><h2 id="widget-source-heading" tabindex="-1">Custom data sources</h2><p>Connect your own applications, status endpoints and news feeds to dashboard widgets.</p></div>
+        <section class="deck-settings-card">
+          <div class="command-quick-links"><button type="button" id="widget-source-reload">Reload sources</button><button type="button" id="widget-source-advanced">Advanced file editor</button></div>
+          <p class="muted">Choose up to 12 numbered HTTPS sources. Use the matching JSON Value or Feed Headlines widget and source slot in any dashboard. Do not put credentials in source URLs. Authentication-required endpoints need a separately configured connector.</p>
+          <form id="widget-source-form" inert>
+            <div id="widget-source-list" class="source-editor-list"></div>
+            <div class="settings-form-actions"><button id="widget-source-add" type="button">Add source</button><button id="widget-source-save" type="submit" class="primary" data-settings-save>Save sources</button></div>
+          </form>
+          <p id="widget-source-status" class="settings-status" role="status"></p>
+        </section>
       </section>
       <section id="deck-shortcut-settings" data-settings-panel aria-labelledby="deck-shortcut-settings-heading" hidden>
         <div class="settings-page-heading"><h2 id="deck-shortcut-settings-heading" tabindex="-1">Deck keys</h2><p>Set shortcuts that control the deck from the keyboard.</p></div>
@@ -1438,6 +1486,7 @@
   <script src="live-variables.js"></script>
   <script src="../shared/stats-chart.js"></script>
   <script src="../renderer/widget-components.js"></script>
+  <script src="../shared/stock-sort.js"></script>
   <script src="../renderer/widget-info.js"></script>
   <script src="../renderer/widget-composition.js"></script>
   <script src="../renderer/audio-fader.js"></script>
@@ -1475,6 +1524,8 @@
   <script src="monitoring-sources.js"></script>
   <script src="../renderer/obs-modes.js"></script>
   <script src="../renderer/obs-production.js"></script>
+  <script src="../shared/command-dashboards.js"></script>
+  <script src="widget-source-settings.js"></script>
   <script src="overview.js"></script>
   <script src="desktop-settings.js"></script>
   <script src="outlook-settings.js"></script>

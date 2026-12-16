@@ -1,0 +1,140 @@
+{
+  "version": 2,
+  "name": "Presentation",
+  "locale": "en-US",
+  "grid": {
+    "cols": 8,
+    "rows": 3
+  },
+  "pages": [
+    {
+      "id": "home",
+      "name": "Presentation",
+      "apps": [],
+      "grid": {
+        "cols": 8,
+        "rows": 3
+      },
+      "fixedGrid": true,
+      "keys": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "start",
+          "label": "Start slideshow",
+          "icon": "play",
+          "action": {
+            "type": "hotkey",
+            "keys": "F5"
+          },
+          "category": "system"
+        },
+        {
+          "id": "current",
+          "label": "From current slide",
+          "icon": "presentation",
+          "action": {
+            "type": "hotkey",
+            "keys": "shift+F5"
+          },
+          "category": "system"
+        },
+        {
+          "id": "previous",
+          "label": "Previous slide",
+          "icon": "chevron-left",
+          "action": {
+            "type": "hotkey",
+            "keys": "left"
+          },
+          "category": "system"
+        },
+        {
+          "id": "next",
+          "label": "Next slide",
+          "icon": "chevron-right",
+          "action": {
+            "type": "hotkey",
+            "keys": "right"
+          },
+          "category": "system"
+        },
+        {
+          "id": "black",
+          "label": "Black screen",
+          "icon": "monitor",
+          "action": {
+            "type": "hotkey",
+            "keys": "B"
+          },
+          "category": "system"
+        },
+        {
+          "id": "end",
+          "label": "End slideshow",
+          "icon": "square",
+          "action": {
+            "type": "hotkey",
+            "keys": "Escape"
+          },
+          "category": "system"
+        }
+      ],
+      "widgets": [
+        {
+          "id": "timers",
+          "type": "timers",
+          "settings": {
+            "quickMinutes": 10
+          },
+          "layout": {
+            "column": 0,
+            "row": 0,
+            "cols": 3,
+            "rows": 2
+          }
+        },
+        {
+          "id": "clock",
+          "type": "world-clock",
+          "settings": {
+            "format": "12"
+          },
+          "layout": {
+            "column": 3,
+            "row": 0,
+            "cols": 2,
+            "rows": 2
+          }
+        },
+        {
+          "id": "speakers",
+          "type": "audio-fader",
+          "settings": {
+            "device": "output"
+          },
+          "layout": {
+            "column": 5,
+            "row": 0,
+            "cols": 3,
+            "rows": 2
+          }
+        }
+      ]
+    }
+  ]
+}

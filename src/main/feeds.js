@@ -12,7 +12,7 @@ const VIEW_OPTIONS = ['feeds', ...OPTIONAL];
 function viewOptions(raw) {
   return Object.fromEntries(OPTIONAL.map(view => [view, raw.views?.[view] !== false]));
 }
-const MAX_SYMBOLS = 12;
+const MAX_SYMBOLS = 24;
 const MAX_PAIRS = 6;
 const SYMBOL = /^[A-Za-z0-9.]{1,16}$/;
 const PAIR = /^[A-Z]{6}$/;
@@ -145,6 +145,7 @@ class Feeds {
     const quotes = this.raw.quotes ?? {};
     return {
       enabled: this.raw.enabled !== false,
+      limits: { symbols: MAX_SYMBOLS, pairs: MAX_PAIRS },
       views: { ...viewOptions(this.raw), feeds: this.allows('feeds') },
       weather: {
         provider: provider(weather.provider, WEATHER, 'open-meteo'),

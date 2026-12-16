@@ -49,6 +49,7 @@
   const viewAllowed = view => view === 'keys' || enabledViews[view] !== false;
   const panelView = panel => panel?.id === 'pet-habitat' ? 'pet' : VIEWS[panel?.id];
   const viewSwitch = document.getElementById('dashboard-switch');
+  const worldButton = document.getElementById('world-monitor-open');
   const statusEl = document.getElementById('status');
   const homeNotification = document.getElementById('home-notification');
   const keyErrorStatus = document.getElementById('key-error-status');
@@ -212,6 +213,10 @@
     viewSwitch.hidden = Boolean(api && viewCycle.length === 1 && !activeView && !aquariumPreview);
     viewSwitch.title = t(aquariumPreview ? 'End habitat preview' : 'Show ' + VIEW_LABELS[next]);
     viewSwitch.setAttribute('aria-label', viewSwitch.title);
+    const worldAvailable = Boolean(api && viewCycle.includes('world-monitor') && viewAllowed('world-monitor') && !aquariumPreview);
+    worldButton.hidden = !worldAvailable;
+    stage.toggleAttribute('data-world-monitor-nav', worldAvailable);
+    worldButton.setAttribute('aria-pressed', String(activeView === worldPanel));
   }
 
   function showPrimaryView(view) {
@@ -240,8 +245,8 @@
     }
     if (Array.isArray(next.views) && next.views.length) {
       viewCycle = next.views;
-      updateViewSwitch();
     }
+    updateViewSwitch();
     savedView = !viewAllowed(next.view) || (Object.hasOwn(VIEW_LABELS, next.view) && !viewCycle.includes(next.view)) ? 'keys' : next.view;
     if (next.statsTab) window.LastraStats?.selectTab(next.statsTab);
     if (Number.isSafeInteger(next.sheet) && quickSheet !== next.sheet) {
@@ -1830,6 +1835,10 @@
     const app = profile.foregroundApp;
     profile = { ...profile, pageIcon: source, foregroundApp: app && { ...app, icon: foregroundIcon } };
     renderPageHeading();
+  });
+  if (api) worldButton.addEventListener('click', () => {
+    if (worldButton.hidden || !viewAllowed('world-monitor') || aquariumPreview) return;
+    showPrimaryView(activeView === worldPanel ? 'keys' : 'world-monitor');
   });
   if (api) viewSwitch.addEventListener('click', () => {
     if (aquariumPreview) api.closeAquariumLightingPreview();

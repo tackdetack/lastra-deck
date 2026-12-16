@@ -48,6 +48,8 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('lastraEditor', {
   installViewPack: (page,token) => ipcRenderer.invoke('editor:view-pack:install',page,token),
   profileTemplates: (language) => ipcRenderer.invoke('editor:profile-templates', language),
   editWidgetSources: () => ipcRenderer.invoke('editor:widgets:sources'),
+  getWidgetSources: () => ipcRenderer.invoke('editor:widgets:sources:get'),
+  setWidgetSources: request => ipcRenderer.invoke('editor:widgets:sources:set', request),
   getWorldMonitor: () => ipcRenderer.invoke('editor:world-monitor:get'),
   setWorldMonitor: (value) => ipcRenderer.invoke('editor:world-monitor:set', value),
   getDeckViews: () => ipcRenderer.invoke('editor:deck-views:get'),

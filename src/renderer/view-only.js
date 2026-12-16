@@ -5,14 +5,14 @@
   const notice = document.getElementById('view-only-status');
   const controls = 'button, input, select, textarea, a[href], [role="button"], [contenteditable="true"]';
   const passive = [
-    '#dashboard-switch', '#home-page', '#previous', '#next', '#page-count',
+    '#dashboard-switch', '#home-page', '#world-monitor-open', '#world-refresh', '#previous', '#next', '#page-count',
     '#page-directory-open', '#page-directory-close', '#page-directory-home', '#page-directory-path button',
     '#quick-tools-open', '#quick-tools-close', '#quick-tools-desktop', '#pomodoro-break-close',
     '.tools-sections button', '.tools-pager button', '#tools-show-world', '#quick-tools-backlight', '#deck-backlight-close', '#deck-backlight-refresh',
     '.widget-decision .widget-action',
     '.page-directory-folder', '.page-directory-row > button:first-child',
     '.key-feedback', '#key-feedback-close', '#key-confirmation-cancel',
-    '#obs-tab', '#obs-preview-toggle', '#obs-timers-toggle', '.obs-paging button', '#obs-items button', '#obs-confirm-cancel',
+    '#world-stocks-sort', '#obs-tab', '#obs-preview-toggle', '#obs-timers-toggle', '.obs-paging button', '#obs-items button', '#obs-confirm-cancel',
     '#obs-modes-toggle', '[data-obs-mode-preview]', '#obs-mode-review-cancel',
     '#app-views-tab', '#app-views-catalog-button', '.app-view-card',
     '#app-views-search', '#app-views-type', '#app-views-keyboard button',

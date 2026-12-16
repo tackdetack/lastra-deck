@@ -317,6 +317,7 @@ let kubernetesView = null;
 let telemetryThresholds = null;
 let webEmbedHost = null;
 let worldMonitor = null;
+let marketAlerts = null;
 let worldVideoHost = null;
 let worldVideoGeneration = 0;
 let edge = null;
@@ -2204,10 +2205,19 @@ function registerIpc({windows,workspaces}) {
   disposables.add('SimHub telemetry', () => simHub.stop());
   deck('widgets:source', (kind, slot) => {
     if (kind === 'simhub') return slot === 'stop' ? simHub.stop() : simHub.read();
+    if (kind === 'market-watch') {
+      void feeds.refresh({ markets: true, staleOnly: true }).catch(() => {});
+      const snapshot = feeds.snapshot();
+      return { ...snapshot.quotes, updatedAt: snapshot.updatedAt.quotes };
+    }
+    if (kind === 'sports-scores') return worldMonitor.snapshot({ news: false });
+    if (kind === 'world-news') return worldMonitor.snapshot({ scores: false });
     return widgetSources.read(kind, slot);
   });
   deck('widgets:open-entry', (slot, token) => widgetSources.open(slot, token));
   edit('editor:widgets:sources', () => widgetSources.configure());
+  edit('editor:widgets:sources:get', () => widgetSources.settings());
+  edit('editor:widgets:sources:set', request => widgetSources.setSources(request));
   edit('editor:deck-views:get', deckViewOptions);
   edit('editor:deck-views:set', value => {
     if (!value || typeof value !== 'object' || Array.isArray(value)
@@ -2228,6 +2238,7 @@ function registerIpc({windows,workspaces}) {
   edit('editor:world-monitor:get', () => worldMonitor.settings());
   edit('editor:world-monitor:set', value => {
     const settings = worldMonitor.set(value);
+    marketAlerts?.observe(settings.alerts, feeds.snapshot());
     worldVideoGeneration++;
     worldVideoHost?.stop();
     send('world-monitor:changed', true);
@@ -2236,10 +2247,12 @@ function registerIpc({windows,workspaces}) {
   deck('world-monitor:read', async () => {
     if (!deckViewAllowed('world-monitor')) return null;
     const data = worldMonitor.snapshot();
-    if (worldMonitor.settings().boards.stocks) await feeds.refresh({ markets: true, staleOnly: true }).catch(() => {});
+    // Quote providers may take longer with a larger watchlist. Return cached quotes
+    // and refresh the cards independently via the feeds event.
+    if (worldMonitor.settings().boards.stocks) void feeds.refresh({ markets: true, staleOnly: true }).catch(() => {});
     const snapshot = await data;
     const quotes = feeds.snapshot();
-    return { ...snapshot, stocks: { symbols: quotes.quotes.symbols, rows: quotes.quotes.rows,
+    return { ...snapshot, stocks: { symbols: quotes.quotes.symbols, labels: quotes.quotes.labels, rows: quotes.quotes.rows,
       updatedAt: quotes.updatedAt.quotes ?? null, provider: quotes.quotes.provider } };
   });
   deck('world-monitor:news:open', token => navigation.current.view === 'world-monitor' && deckViewAllowed('world-monitor')
@@ -2251,6 +2264,12 @@ function registerIpc({windows,workspaces}) {
       return true;
     }
     if (navigation.current.view !== 'world-monitor' || !deckViewAllowed('world-monitor')) return false;
+    if (action === 'select') {
+      if (!worldMonitor.chooseVideo(bounds)) return false;
+      worldVideoGeneration++;
+      worldVideoHost.stop();
+      return worldMonitor.videoSummary();
+    }
     if (action === 'layout') return worldVideoHost.layout(bounds);
     if (action === 'browser') return worldMonitor.openVideo();
     if (action !== 'start') return false;
@@ -2878,6 +2897,7 @@ async function start() {
   feeds = new Feeds(path.join(userData, 'feeds.json'), {
     legacyWeather: path.join(userData, 'weather.json'),
     onChange(snapshot) {
+      marketAlerts?.observe(worldMonitor.settings().alerts, snapshot);
       send('feeds', snapshot);
       send('weather', snapshot.weather ?? { line: '' });
       sendDeckNavigation();
@@ -3132,6 +3152,8 @@ async function start() {
     const active = entries.filter(({ status }) => status === 'active');
     publishAgentEvent('alerts', { active: active.length, unacknowledged: active.filter(({ acknowledgedAt }) => acknowledgedAt == null).length });
   } });
+  marketAlerts = new (require('./market-alerts').MarketAlerts)(alerts);
+  marketAlerts.observe(worldMonitor.settings().alerts, feeds.snapshot());
   // A finished timer stays in the alert inbox until it is dismissed or started again.
   const timerAlert = (id, name) => ({ id: `timer:${id}`, name, viewId: undefined, targetId: undefined, source: 'Timers' });
   timers = new Timers(path.join(userData, 'timers.json'), { onChange(state, { completed, cleared }) {
@@ -3608,6 +3630,11 @@ async function start() {
     claude: () => appViews.providers.claude.sessions(),
     chatgpt: () => appViews.providers.chatgpt.snapshot(),
     services: () => serviceHealth.snapshot(),
+    github: () => ({ configured: appViews.providers['github-checks'].settings().length > 0 }),
+    'home-assistant': () => {
+      try { const settings = appViews.providers['home-assistant'].settings(); return { configured: Boolean(settings), token: Boolean(settings) }; }
+      catch { return { configured: false, token: false }; }
+    },
     audio: () => liveAudio,
   }, actions: integrationSetupActions({ dataDirectory: userData, sourceRoot: ROOT, openLocal: openConfig, openExternal }) });
   if (process.platform === 'win32' && !opts.profile) {

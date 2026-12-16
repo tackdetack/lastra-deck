@@ -105,15 +105,22 @@
   }
 
   async function refresh() {
-    const [appearance, pet, habitat, about, nextBehavior, panelState] = await Promise.all([
+    const [appearance, pet, habitat, about, nextBehavior, panelState, views] = await Promise.all([
       api.getAppearance().catch(() => undefined),
       api.getDeckPet().catch(() => undefined),
       api.getAquarium().catch(() => undefined),
       api.getAbout().catch(() => undefined),
       api.deckBehavior().catch(() => undefined),
       api.panelConnected().catch(() => undefined),
+      api.getDeckViews().catch(() => undefined),
     ]);
     summaries = { appearance, pet, habitat, version: about?.version };
+    if (views) {
+      for (const item of panel.querySelectorAll('[data-show-view]')) item.hidden = views[item.dataset.showView] === false;
+      for (const [view, target] of [['pet', 'pet-settings'], ['aquarium', 'aquarium-settings']]) {
+        panel.querySelector('[data-overview-target="' + target + '"]').hidden = views[view] === false;
+      }
+    }
     if (nextBehavior) behavior = nextBehavior;
     if (panelState !== undefined) setConnected(panelState);
     renderSummaries();

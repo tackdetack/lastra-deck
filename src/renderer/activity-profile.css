@@ -23,3 +23,9 @@
 }
 #activity-profile-error { color: var(--err); overflow-wrap: anywhere; font-size: calc(20px * var(--text-scale)); }
 #activity-profile-error:empty { display: none; }
+
+/* Additional activity presets must fit the XENEON EDGE's short landscape screen. */
+#activity-profile-options { min-inline-size: 380px; max-inline-size: min(560px, 92vw); max-block-size: calc(100vh - 125px); overflow: auto; touch-action: pan-y; }
+#activity-profile-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#activity-profile-choices button { min-inline-size: 0; overflow-wrap: anywhere; }
+#stage.portrait #activity-profile-options { min-inline-size: min(380px, 85vw); }

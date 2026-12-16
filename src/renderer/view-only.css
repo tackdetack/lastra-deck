@@ -15,7 +15,7 @@
   padding-block-start: calc(var(--pad) + var(--view-only-space));
 }
 
-#stage[data-view-only] > :is(#dashboard-switch, #home-page, #deck-audio-controls) {
+#stage[data-view-only] > :is(#dashboard-switch, #home-page, #world-monitor-open, #deck-audio-controls) {
   inset-block-start: calc(var(--pad) + var(--view-only-space));
 }
 

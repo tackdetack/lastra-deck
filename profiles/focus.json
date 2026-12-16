@@ -1,0 +1,108 @@
+{
+  "version": 2,
+  "name": "Focus",
+  "locale": "en-US",
+  "grid": {
+    "cols": 8,
+    "rows": 3
+  },
+  "pages": [
+    {
+      "id": "home",
+      "name": "Focus",
+      "apps": [],
+      "grid": {
+        "cols": 8,
+        "rows": 3
+      },
+      "fixedGrid": true,
+      "keys": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "desktop",
+          "label": "Show desktop",
+          "icon": "monitor",
+          "action": {
+            "type": "hotkey",
+            "keys": "win+d"
+          },
+          "category": "system"
+        },
+        {
+          "id": "notifications",
+          "label": "Notifications",
+          "icon": "bell",
+          "action": {
+            "type": "hotkey",
+            "keys": "win+n"
+          },
+          "category": "system"
+        },
+        {
+          "id": "focus",
+          "label": "Focus settings",
+          "icon": "moon",
+          "action": {
+            "type": "open",
+            "target": "ms-settings:quiethours"
+          },
+          "category": "app"
+        }
+      ],
+      "widgets": [
+        {
+          "id": "timers",
+          "type": "timers",
+          "settings": {
+            "quickMinutes": 25
+          },
+          "layout": {
+            "column": 0,
+            "row": 0,
+            "cols": 3,
+            "rows": 2
+          }
+        },
+        {
+          "id": "agenda",
+          "type": "next-event",
+          "settings": {},
+          "layout": {
+            "column": 3,
+            "row": 0,
+            "cols": 3,
+            "rows": 2
+          }
+        },
+        {
+          "id": "clock",
+          "type": "world-clock",
+          "settings": {
+            "format": "12"
+          },
+          "layout": {
+            "column": 6,
+            "row": 0,
+            "cols": 2,
+            "rows": 2
+          }
+        }
+      ]
+    }
+  ]
+}
