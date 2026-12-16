@@ -12,7 +12,7 @@
     '.widget-decision .widget-action',
     '.page-directory-folder', '.page-directory-row > button:first-child',
     '.key-feedback', '#key-feedback-close', '#key-confirmation-cancel',
-    '#obs-tab', '#obs-preview-toggle', '#obs-timers-toggle', '.obs-paging button', '#obs-items button', '#obs-confirm-cancel',
+    '#world-stocks-sort', '#obs-tab', '#obs-preview-toggle', '#obs-timers-toggle', '.obs-paging button', '#obs-items button', '#obs-confirm-cancel',
     '#obs-modes-toggle', '[data-obs-mode-preview]', '#obs-mode-review-cancel',
     '#app-views-tab', '#app-views-catalog-button', '.app-view-card',
     '#app-views-search', '#app-views-type', '#app-views-keyboard button',

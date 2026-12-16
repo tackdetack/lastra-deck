@@ -662,7 +662,17 @@
           <p id="world-video-status" class="world-note" role="status">Starts muted</p>
         </article>
         <article class="world-card" data-board="stocks">
-          <h3>Stocks</h3><p id="world-stocks-status" class="world-note"></p>
+          <div class="world-stocks-header">
+            <h3>Stocks</h3>
+            <select id="world-stocks-sort" aria-label="Sort stocks">
+              <option value="watchlist">Watchlist order</option>
+              <option value="name">Name A to Z</option>
+              <option value="symbol">Ticker A to Z</option>
+              <option value="gainers">Biggest gainers</option>
+              <option value="losers">Biggest losers</option>
+            </select>
+          </div>
+          <p id="world-stocks-status" class="world-note"></p>
           <div id="world-stocks" class="world-list"></div>
         </article>
         <article class="world-card" data-board="scores">
@@ -1091,6 +1101,7 @@
   <script src="dashboard-agenda.js"></script>
   <script src="dashboard.js"></script>
   <script src="feeds.js"></script>
+  <script src="../shared/stock-sort.js"></script>
   <script src="world-monitor.js"></script>
   <script src="stats-layout.js"></script>
   <script src="stats-timeline.js"></script>

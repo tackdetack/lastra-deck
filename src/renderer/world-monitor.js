@@ -9,6 +9,12 @@
   const viewport = byId('world-video-viewport'), videoStatus = byId('world-video-status');
   let timer = null, busy = false, active = false, starting = false, attempted = false, generation = 0;
   let latest = null;
+  const { normalizeStockSort, stockRows } = window.LastraStockSort;
+  const sortControl = byId('world-stocks-sort');
+  const sortKey = 'lastra.world-monitor.stock-sort';
+  let sortMode = 'watchlist';
+  try { sortMode = normalizeStockSort(localStorage.getItem(sortKey)); } catch { /* storage unavailable */ }
+  sortControl.value = sortMode;
   const visible = () => !panel.hidden && !document.hidden && !window.LastraDeckViews.paused;
   const videoVisible = () => visible() && !document.querySelector('dialog[open]') && !byId('stage').inert
     && !byId('stage').hasAttribute('data-view-only') && latest?.boards.video;
@@ -25,24 +31,28 @@
   const number = value => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 }) : '';
   function stocks(data) {
     const host = byId('world-stocks');
+    const offset = host.scrollTop;
     host.replaceChildren();
     byId('world-stocks-status').textContent = data.updatedAt
       ? 'Quotes · ' + time(data.updatedAt) + (Date.now() - data.updatedAt > 3600000 ? ' · Cached' : '') : 'Market data may be delayed';
     if (!data.symbols?.length) { host.append(note('Add symbols in Settings › Integrations › Quotes.')); return; }
-    for (const symbol of data.symbols) {
-      const item = data.rows?.find(row => row.symbol === symbol);
+    for (const item of stockRows(data, sortMode)) {
       const row = el('div', 'world-row');
-      row.append(el('strong', '', symbol));
+      const identity = el('div', 'world-stock-identity');
+      identity.append(el('strong', '', item.symbol));
+      if (item.name !== item.symbol) identity.append(el('small', '', item.name));
+      row.append(identity);
       const figure = el('div');
-      const price = number(item?.price);
+      const price = item.error ? '' : number(item.price);
       figure.append(el('strong', '', price ? (item.currency ? item.currency + ' ' : '') + price : 'Unavailable'));
-      if (Number.isFinite(item?.change)) {
+      if (!item.error && Number.isFinite(item.change)) {
         row.dataset.change = item.change >= 0 ? 'up' : 'down';
         figure.append(el('small', 'world-change', (item.change > 0 ? '+' : '') + number(item.change) + '%'));
       }
       row.append(figure);
       host.append(row);
     }
+    host.scrollTop = offset;
   }
   function scores(data) {
     const host = byId('world-scores'); host.replaceChildren();
@@ -156,6 +166,12 @@
     catch (error) { videoStatus.textContent = error.message; }
   });
   byId('world-refresh').addEventListener('click', refresh);
+  sortControl.addEventListener('change', () => {
+    sortMode = normalizeStockSort(sortControl.value);
+    try { localStorage.setItem(sortKey, sortMode); } catch { /* storage unavailable */ }
+    byId('world-stocks').scrollTop = 0;
+    if (latest?.boards.stocks) stocks(latest.stocks);
+  });
   panel.addEventListener('lastra:close-view', () => setOpen(false));
   document.addEventListener('lastra:panel-pause', updateVisibility);
   document.addEventListener('visibilitychange', updateVisibility);
@@ -165,6 +181,12 @@
   for (const dialog of document.querySelectorAll('dialog')) dialogs.observe(dialog, { attributeFilter: ['open'] });
   new ResizeObserver(layout).observe(viewport);
   window.addEventListener('resize', layout);
+  api.onFeeds?.(data => {
+    if (!visible() || !latest?.boards.stocks || !data?.quotes) return;
+    latest.stocks = { symbols: data.quotes.symbols, labels: data.quotes.labels, rows: data.quotes.rows,
+      updatedAt: data.updatedAt?.quotes ?? null, provider: data.quotes.provider };
+    stocks(latest.stocks);
+  });
   api.onWorldMonitorChanged(() => { stopVideo(); attempted = false; latest = null; void refresh(); });
   api.onWorldVideoState(state => { if (visible()) videoState(state); });
   window.LastraWorldMonitor = { setOpen };

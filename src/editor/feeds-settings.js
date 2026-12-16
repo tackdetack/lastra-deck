@@ -10,7 +10,7 @@ window.bindLastraFeeds = function bindLastraFeeds(api) {
   const currencyList = byId('feeds-currency-list');
   const editor = byId('feeds-fields');
   const saveButton = byId('feeds-save');
-  const boardLimit = 8;
+  let symbolLimit = 24, pairLimit = 6;
   if (!editor || !api.getFeeds) return;
 
   const fields = {
@@ -46,7 +46,7 @@ window.bindLastraFeeds = function bindLastraFeeds(api) {
   function updateSymbolField() {
     const changePending = fields.quotesProvider.value !== savedQuotesProvider;
     byId('feeds-provider-hint').hidden = !changePending;
-    fields.symbolQuery.disabled = changePending || symbols.length + pairs.length >= boardLimit;
+    fields.symbolQuery.disabled = changePending || symbols.length >= symbolLimit;
   }
 
   function chip(text, remove) {
@@ -69,17 +69,18 @@ window.bindLastraFeeds = function bindLastraFeeds(api) {
       delete labels[symbol];
       paintLists();
     })));
-    symbolCount.textContent = t('{count} of {max} on the deck', { count: symbols.length + pairs.length, max: boardLimit });
+    symbolCount.textContent = t('{count} of {max} on the deck', { count: symbols.length, max: symbolLimit });
     currencyList.replaceChildren(...pairs.map((pair) => chip(pair, () => {
       pairs = pairs.filter((item) => item !== pair);
       paintLists();
     })));
-    const full = symbols.length + pairs.length >= boardLimit;
     updateSymbolField();
-    byId('feeds-currency-add').disabled = full;
+    byId('feeds-currency-add').disabled = pairs.length >= pairLimit;
   }
 
   function show(settings) {
+    symbolLimit = settings.limits?.symbols ?? 24;
+    pairLimit = settings.limits?.pairs ?? 6;
     fields.weatherProvider.value = settings.weather.provider;
     fields.temperatureUnit.value = settings.weather.temperatureUnit === 'F' ? 'F' : 'C';
     fields.weatherKey.value = '';
@@ -199,7 +200,7 @@ window.bindLastraFeeds = function bindLastraFeeds(api) {
         const items = await api.searchFeedSymbols(query);
         if (request !== symbolRequest) return;
         results(fields.symbolResults, items, (item) => {
-          if (symbols.length + pairs.length >= boardLimit || symbols.includes(item.symbol)) return;
+          if (symbols.length >= symbolLimit || symbols.includes(item.symbol)) return;
           symbols.push(item.symbol);
           labels[item.symbol] = item.name;
           fields.symbolQuery.value = '';
@@ -212,7 +213,7 @@ window.bindLastraFeeds = function bindLastraFeeds(api) {
   });
   byId('feeds-currency-add').addEventListener('click', () => {
     const pair = fields.currencyQuery.value.trim().toUpperCase();
-    if (!/^[A-Z]{6}$/.test(pair) || pairs.includes(pair) || symbols.length + pairs.length >= boardLimit) {
+    if (!/^[A-Z]{6}$/.test(pair) || pairs.includes(pair) || pairs.length >= pairLimit) {
       report(pairs.includes(pair) ? 'This currency pair is already on the deck.' : 'Enter a currency pair such as EURUSD.', true);
       return;
     }

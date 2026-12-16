@@ -106,3 +106,22 @@ test('optional tabs persist independently of quote settings and retain the keys 
   assert.equal(new Feeds(file).allows('tools'), false);
   assert.deepEqual(new Feeds(file).settings().quotes.symbols, ['MSFT']);
 });
+
+test('stock sorting supports all 24 entries, names and tickers, and stable performance sorting with missing results last', () => {
+  const { normalizeStockSort, stockRows } = require('../src/shared/stock-sort');
+  const symbols = ['Z', 'B', 'A', 'C', 'D', 'E', 'F', ...Array.from({ length: 17 }, (_, i) => 'S' + i)];
+  const data = { symbols, labels: { Z: 'Acme', B: 'Bravo', A: 'Zulu' },
+    rows: [{ symbol: 'Z', change: 0 }, { symbol: 'B', change: 5 }, { symbol: 'A', change: -2 },
+      { symbol: 'C', change: 5 }, { symbol: 'D', change: null }, { symbol: 'E', change: 100, error: 'Unavailable' },
+      { symbol: 'F', change: NaN }] };
+  const order = mode => stockRows(data, mode).map(row => row.symbol);
+  assert.equal(normalizeStockSort('invalid'), 'watchlist');
+  assert.equal(order('watchlist').length, 24);
+  assert.deepEqual(order('watchlist'), symbols);
+  assert.deepEqual(order('symbol').slice(0, 3), ['A', 'B', 'C']);
+  assert.deepEqual(order('name').slice(0, 3), ['Z', 'B', 'C']);
+  assert.deepEqual(order('gainers').slice(0, 7), ['B', 'C', 'Z', 'A', 'D', 'E', 'F']);
+  assert.deepEqual(order('losers').slice(0, 7), ['A', 'Z', 'B', 'C', 'D', 'E', 'F']);
+  assert.deepEqual(data.symbols, symbols);
+  assert.equal(data.rows[0].symbol, 'Z');
+});

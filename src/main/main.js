@@ -2236,10 +2236,12 @@ function registerIpc({windows,workspaces}) {
   deck('world-monitor:read', async () => {
     if (!deckViewAllowed('world-monitor')) return null;
     const data = worldMonitor.snapshot();
-    if (worldMonitor.settings().boards.stocks) await feeds.refresh({ markets: true, staleOnly: true }).catch(() => {});
+    // Quote providers may take longer with a larger watchlist. Return cached quotes
+    // and refresh the cards independently via the feeds event.
+    if (worldMonitor.settings().boards.stocks) void feeds.refresh({ markets: true, staleOnly: true }).catch(() => {});
     const snapshot = await data;
     const quotes = feeds.snapshot();
-    return { ...snapshot, stocks: { symbols: quotes.quotes.symbols, rows: quotes.quotes.rows,
+    return { ...snapshot, stocks: { symbols: quotes.quotes.symbols, labels: quotes.quotes.labels, rows: quotes.quotes.rows,
       updatedAt: quotes.updatedAt.quotes ?? null, provider: quotes.quotes.provider } };
   });
   deck('world-monitor:news:open', token => navigation.current.view === 'world-monitor' && deckViewAllowed('world-monitor')
