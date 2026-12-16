@@ -414,7 +414,6 @@
 
     <aside id="panel">
       <div class="clock">
-        <p id="home-notification" role="status" aria-atomic="true"></p>
         <div class="clock-display">
           <time id="time">--:--</time>
           <div class="when">
@@ -422,6 +421,7 @@
             <span id="date"></span>
           </div>
         </div>
+        <p id="home-notification" role="status" aria-atomic="true"></p>
       </div>
       <p id="status" role="status"></p>
       <section id="sidebar-widgets" class="lastra-widget-grid" aria-label="Right-side widgets" hidden></section>
@@ -443,7 +443,8 @@
             <span data-peak-value>Reading…</span>
           </div>
         </div>
-        <div class="audio-channel" data-device="microphone">
+        <!-- Keep the microphone control bindings for upstream compatibility, but omit them from the compact sidebar. -->
+        <div class="audio-channel" data-device="microphone" hidden>
           <button id="microphone-mixer-toggle" class="dashboard-icon-button" type="button" aria-controls="microphone-mixer"
             aria-expanded="false" aria-label="Choose microphones" title="Choose microphones">
             <svg class="dashboard-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -458,7 +459,7 @@
             <span data-peak-value>Reading…</span>
           </div>
         </div>
-        <button id="push-to-talk" class="dashboard-icon-button" type="button" disabled>
+        <button id="push-to-talk" class="dashboard-icon-button" type="button" disabled hidden>
           <svg class="dashboard-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="m11 7.601-5.994 8.19a1 1 0 0 0 .1 1.298l.817.818a1 1 0 0 0 1.314.087L15.09 12"/>
             <path d="M16.5 21.174C15.5 20.5 14.372 20 13 20c-2.058 0-3.928 2.356-6 2-2.072-.356-2.775-3.369-1.5-4.5"/>
