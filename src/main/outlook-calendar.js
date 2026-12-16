@@ -5,7 +5,7 @@ const path = require('node:path');
 const { createHmac, randomBytes } = require('node:crypto');
 const { writeAtomic } = require('./write-atomic');
 const { readJsonSettings } = require('./json-settings-file');
-const { joinLink } = require('./calendar-agenda');
+const { joinLink, todayEvents } = require('./calendar-agenda');
 const { CLIENT_ID, createAuthorization, exchangeToken, boundedJson } = require('./outlook-oauth');
 
 const GRAPH = 'https://graph.microsoft.com/v1.0/me/calendarView';
@@ -236,12 +236,15 @@ class OutlookCalendar {
     const session = this.session;
     try {
       const sample = await this.read(session);
-      const event = nextEvent(sample.events, this.now());
+      const now = this.now();
+      const event = nextEvent(sample.events, now);
       if (session !== this.session) throw Error('Connection changed.');
-      if (!event) return { status: 'empty', selected: true, partial: sample.partial, event: null, source: 'outlook' };
-      const { title, startAt, endAt, allDay } = event;
-      return { status: 'ready', selected: true, partial: sample.partial, source: 'outlook',
-        event: { title, startAt, endAt, allDay, active: startAt <= this.now(), join: event.joinUrl ? this.token(session, event) : null } };
+      const present = event => ({
+        title: event.title, startAt: event.startAt, endAt: event.endAt, allDay: event.allDay,
+        active: event.startAt <= now, join: event.joinUrl ? this.token(session, event) : null,
+      });
+      return { status: event ? 'ready' : 'empty', selected: true, partial: sample.partial, source: 'outlook',
+        event: event ? present(event) : null, events: todayEvents(sample.events, now).map(present) };
     } catch {
       return { status: 'unavailable', selected: true, event: null, source: 'outlook',
         message: session.state === 'reauthorize' ? 'Reconnect Outlook in Lastra Settings.' : 'Outlook calendar is unavailable.' };
@@ -261,8 +264,12 @@ class OutlookCalendar {
   async join(token, guard) {
     const session = this.session;
     const sample = await this.read(session, true);
-    const event = nextEvent(sample.events, this.now());
-    if (!event?.joinUrl || session !== this.session || !this.selected() || this.token(session, event) !== token || !guard())
+    const now = this.now();
+    const next = nextEvent(sample.events, now);
+    // Accept an explicit row token for today's remaining events, while
+    // retaining compatibility with the Dashboard's single next event.
+    const event = [...todayEvents(sample.events, now), next].find(item => item?.joinUrl && this.token(session, item) === token);
+    if (!event || session !== this.session || !this.selected() || !guard())
       throw Error('The Outlook calendar changed. Read the current event again.');
     await this.open(event.joinUrl);
   }

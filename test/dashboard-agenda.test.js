@@ -61,9 +61,9 @@ test('calendar skips excluded and cancelled occurrences, honors explicit replace
   assert.equal(limited.partial, true);
   assert.equal(limited.next.title, 'Concrete event');
   const unsupported = event('UID:tz-absent', 'DTSTART;TZID=Other/Time:20300124T100000', 'SUMMARY:Unknown offset');
-  assert.deepEqual(parseAgenda(calendar(unsupported), now), { next: null, partial: true });
+  assert.deepEqual(parseAgenda(calendar(unsupported), now), { next: null, events: [], partial: true });
   const unknownOverride = event('UID:repeat', 'RECURRENCE-ID;RANGE=THISANDFUTURE:20300125T090000Z', 'DTSTART:20300125T100000Z');
-  assert.deepEqual(parseAgenda(calendar(base, unknownOverride), now), { next: null, partial: true });
+  assert.deepEqual(parseAgenda(calendar(base, unknownOverride), now), { next: null, events: [], partial: true });
 });
 
 test('a timed meeting stays visible during an all-day event and only recognized HTTPS meetings may be joined', () => {
@@ -150,4 +150,30 @@ test('picker results guard asynchronous selection, reject bounded invalid input,
   await assert.rejects(parseCalendar('NOT AN ICALENDAR FILE', now), /iCalendar schedule/);
   assert.equal(deckRequestAllowed('dashboard:agenda', { type: 'read' }), true);
   for (const type of ['pick', 'clear', 'join']) assert.equal(deckRequestAllowed('dashboard:agenda', { type }), false);
+});
+
+test('daily agenda includes all remaining recurring occurrences and allows joining a later event', async t => {
+  const start = new Date(2030, 0, 24, 9).getTime();
+  let time = start;
+  const { agenda, selected, opened } = agendaFixture(t, { now: () => time });
+  const repeat = event('UID:hourly', 'DTSTART:20300124T083000', 'DTEND:20300124T091500',
+    'RRULE:FREQ=HOURLY;COUNT=3', 'SUMMARY:Hourly meeting', 'URL:https://meet.google.com/abc-defg-hij');
+  fs.writeFileSync(selected, calendar(repeat,
+    event('UID:ended', 'DTSTART:20300124T070000', 'DTEND:20300124T080000', 'SUMMARY:Finished'),
+    event('UID:tomorrow', 'DTSTART:20300125T090000', 'SUMMARY:Tomorrow')));
+  const first = (await agenda.request({ type: 'pick' }, allowed)).state;
+  assert.deepEqual(first.events.map(item => item.startAt), [start - 30 * 60000, start + 30 * 60000, start + 90 * 60000]);
+  assert.deepEqual(first.events.map(item => item.active), [true, false, false]);
+  assert.equal(new Set(first.events.map(item => item.join)).size, 3);
+  assert.equal((await agenda.request({ type: 'join', token: first.events[2].join }, allowed)).ok, true);
+  assert.deepEqual(opened, ['https://meet.google.com/abc-defg-hij']);
+  time = start + 15 * 60000;
+  assert.equal((await agenda.snapshot()).events.length, 2);
+  assert.equal((await agenda.request({ type: 'join', token: first.events[0].join }, allowed)).ok, false);
+  time = new Date(2030, 0, 24, 23, 59).getTime();
+  const evening = await agenda.snapshot();
+  assert.equal(evening.event.title, 'Tomorrow', 'legacy next-event consumer still sees the next appointment');
+  assert.deepEqual(evening.events, []);
+  time = new Date(2030, 0, 25, 0).getTime();
+  assert.deepEqual((await agenda.snapshot()).events.map(item => item.title), ['Tomorrow'], 'local day rollover refreshes the cached schedule');
 });

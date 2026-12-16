@@ -28,7 +28,7 @@ Choose **Preview when condition is false** to check the empty state. Hidden card
 | --- | --- |
 | **Weather** and **Forecast** | Both use the location and provider in **Settings → Feeds**. Choose one to three days for [Open-Meteo](https://open-meteo.com/en/docs). OpenWeather supplies only the current range. |
 | **World clock** | Select local time, UTC or a city and choose the 12-hour or 24-hour clock. |
-| **Next event** | Uses the Dashboard calendar. Shows the start and end time by default. Enable **Time and title** to include the event name. |
+| **Next event** | Uses the Dashboard calendar. Scroll through today's unfinished events with their start/end times, countdowns, and individual Join buttons where supported. Enable **Time and title** to include the event name. |
 | **Air quality** | Choose European or US AQI. When visible, the widget sends your Open-Meteo weather coordinates to the [Open-Meteo air quality service](https://open-meteo.com/en/docs/air-quality-api). Values are model estimates from CAMS via Open-Meteo. The time shows the last successful retrieval. |
 | **Feed headlines** and **JSON value** | Select a local source slot. Tap a headline to open its HTTPS link in your browser. |
 | **Now Playing** | Compact or expanded. Shows the default track reported by Windows with previous, play or pause, and next controls as available. The card uses more space for cover art in expanded mode. The persistent bar shows a compact strip. Open **Dashboard** for the full timeline. |

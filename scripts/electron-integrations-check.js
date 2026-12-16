@@ -20,7 +20,10 @@ function bridge(snapshot) {
     readWidgetSource: async kind => kind === 'simhub' ?
       { status: 'ready', gear: 'N', rpm: 1130, delta: null, fuel: 42, flags: ['blue'] } : ({ status: 'ready', at: Date.now(), label: 'News', rows: [{ title: '<img> News', token: 'example' }] }),
     openWidgetEntry: async (slot, token) => { window.opened = [slot, token]; return true; },
-    dashboardAgenda: async () => ({ state: { event: { title: 'Private event', startAt: Date.now(), endAt: Date.now() + 60000 } } }),
+    dashboardAgenda: async command => {
+      if (command.type === 'join') { window.joined = command.token; return { ok: true }; }
+      return { state: { status: 'ready', events: [{ title: 'Private event', startAt: Date.now(), endAt: Date.now() + 60000 }] } };
+    },
   };
 }
 
@@ -217,6 +220,38 @@ async function verify() {
     if (type === 'feed-list') widget.root.querySelector('button').click();
     widget.setVisible(false);
   }
+  const agenda = renderers['next-event']({ type: 'next-event', settings: { detail: 'title' } });
+  root.append(agenda.root);
+  Object.assign(agenda.root.style, { width: '260px', height: '150px' });
+  const at = Date.now();
+  const agendaEvents = [
+    { title: 'Active', startAt: at - 60000, endAt: at + 60000, join: 'active' },
+    ...Array.from({ length: 6 }, (_, index) => ({
+      title: 'Upcoming ' + index, startAt: at + (index + 2) * 60000,
+      endAt: at + (index + 3) * 60000, join: 'upcoming-' + index,
+    })),
+    { title: 'Finished', startAt: at - 120000, endAt: at - 60000, join: 'finished' },
+  ];
+  agenda.draw({ status: 'ready', source: 'outlook', events: agendaEvents });
+  const list = agenda.root.querySelector('.event-list');
+  const rows = [...list.children];
+  expect(rows.length === 7 && rows[0].dataset.active === 'true', 'Daily agenda did not filter ended events');
+  const join = rows[1].querySelector('button');
+  expect(join.textContent === 'Join' && join.getBoundingClientRect().left >= rows[1].querySelector('.event-content').getBoundingClientRect().right,
+    'Join button is not to the right of the meeting');
+  expect(list.scrollHeight > list.clientHeight && window.getComputedStyle(list).touchAction === 'pan-y', 'Agenda is not touch-scrollable');
+  list.scrollTop = 40;
+  const position = list.scrollTop;
+  agenda.draw({ status: 'ready', source: 'outlook', events: agendaEvents });
+  expect(list.children[1] === rows[1] && list.scrollTop === position, 'Calendar refresh reset scrolling or remounted rows');
+  join.click();
+  await settle();
+  expect(window.joined === 'upcoming-0', 'Join did not target the selected appointment');
+  agenda.draw({ status: 'ready', source: 'outlook', events: agendaEvents.slice(1) });
+  expect(list.firstElementChild === rows[1], 'Ended meeting was not removed without disturbing remaining rows');
+  agenda.draw({ status: 'ready', source: 'outlook', events: [] });
+  expect(list.hidden && agenda.root.textContent.includes('No more events today'), 'Daily agenda empty state');
+  agenda.root.remove();
   expect(window.opened.join(',') === '1,example', 'Incorrect feed entry');
   const layout = column => ({ column, row: 0, cols: 1, rows: 1 });
   root.replaceChildren();

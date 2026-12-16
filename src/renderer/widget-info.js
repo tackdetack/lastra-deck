@@ -51,19 +51,6 @@
       return { title, stale: sources.some(source => source.status === 'stale'),
         ...(rows.length ? { rows: rows.slice(0, settings.count) } : { value: t(sources.every(source => source.status === 'unavailable') ? 'Unavailable' : 'No matching entries') }) };
     }
-    if (type === 'next-event') {
-      const event = sample.event;
-      if (!event) return { title, value: t(({ setup: 'Connect a calendar', empty: 'No upcoming events' })[sample.status] ?? 'Unavailable'),
-        note: sample.message || '' };
-      const minutes = Math.max(1, Math.ceil((event.startAt - (api?.fixtureTime ?? Date.now())) / 60000));
-      const countdown = event.allDay ? t('All day') : event.active ? t('In progress') : minutes >= 1440
-        ? t('In') + ' ' + Math.floor(minutes / 1440) + 'd ' + Math.floor(minutes % 1440 / 60) + 'h'
-        : t('In') + ' ' + (minutes >= 60 ? Math.floor(minutes / 60) + 'h ' : '') + minutes % 60 + 'm';
-      return { title: sample.source === 'outlook' ? 'Outlook' : title, value: countdown,
-        eventName: settings.detail === 'title' ? event.title : '',
-        timing: new Date(event.startAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) + (event.allDay ? '' : ' · ' + time(event.startAt)),
-        join: event.join || '', active: event.active };
-    }
     if (type === 'weather' || type === 'forecast') {
       const weather = sample.weather;
       if (weather?.latitude == null) return { title, value: t('Set location in Feeds') };
@@ -128,47 +115,119 @@
     } };
   }
 
+  function agendaCard(settings, preview) {
+    const root = element('article', 'lastra-widget widget-info widget-next-event');
+    const header = element('header', 'widget-header');
+    const heading = element('h3', 'widget-title', t('Next event'));
+    const list = element('div', 'event-list');
+    list.setAttribute('aria-label', t("Today's events"));
+    list.tabIndex = 0;
+    const notice = element('span', 'widget-source event-notice');
+    header.append(heading);
+    root.append(header, list, notice);
+    const items = new Map();
+    let stop, joining = false;
+
+    function write(node, value) { if (node.textContent !== value) node.textContent = value; }
+
+    function paint(sample) {
+      const now = api?.fixtureTime ?? Date.now();
+      write(heading, (preview ? t('Sample') + ' · ' : '') + (sample?.source === 'outlook' ? 'Outlook' : t('Calendar')) + ' · ' + t('Today'));
+      // Keep support for the single-event demo bridge. The desktop calendar
+      // supplies the complete list of unfinished events for the local day.
+      const events = (sample?.events ?? (sample?.event ? [sample.event] : []))
+        .filter(event => preview || event.endAt == null || (event.endAt === event.startAt ? event.startAt + 60000 : event.endAt) > now);
+      const keys = new Set();
+      const duplicates = new Map();
+      // Preserve the actual scrollable element and existing row nodes across
+      // countdown ticks, so touch scrolling and focused buttons stay intact.
+      for (const event of events) {
+        const base = event.join || JSON.stringify([event.startAt, event.endAt, event.title]);
+        const occurrence = duplicates.get(base) ?? 0;
+        duplicates.set(base, occurrence + 1);
+        const key = base + ':' + occurrence;
+        keys.add(key);
+        let row = items.get(key);
+        if (!row) {
+          const node = element('div', 'event-row');
+          const content = element('div', 'event-content');
+          const name = element('span', 'event-name');
+          const timing = element('span', 'event-timing');
+          const countdown = element('strong', 'event-countdown');
+          content.append(name, timing, countdown);
+          node.append(content);
+          const feedback = element('span', 'event-feedback widget-source');
+          feedback.setAttribute('role', 'status');
+          content.append(feedback);
+          let action;
+          if (event.join) {
+            const token = event.join;
+            action = button(t('Join'), async () => {
+              if (joining || preview) return;
+              joining = true;
+              action.disabled = true;
+              write(feedback, t('Joining…'));
+              try {
+                const result = await api.dashboardAgenda({ type: 'join', token });
+                write(feedback, t(result.ok ? 'Meeting opened' : 'Meeting unavailable'));
+              } catch { write(feedback, t('Meeting unavailable')); }
+              finally { joining = false; action.disabled = false; }
+            }, { className: 'widget-action event-join', disabled: preview });
+            node.append(action);
+          }
+          row = { node, name, timing, countdown, action };
+          items.set(key, row);
+        }
+        const active = event.startAt <= now;
+        const minutes = Math.max(1, Math.ceil((event.startAt - now) / 60000));
+        const showName = settings.detail === 'title';
+        const timing = event.allDay ? t('All day') : time(event.startAt) + (event.endAt != null && event.endAt !== event.startAt ? ' – ' + time(event.endAt) : '');
+        const countdown = event.allDay ? '' : active ? t('In progress') :
+          t('In') + ' ' + (minutes >= 60 ? Math.floor(minutes / 60) + 'h ' : '') + minutes % 60 + 'm';
+        row.node.dataset.active = String(active && !event.allDay);
+        row.name.hidden = !showName;
+        write(row.name, showName ? event.title : '');
+        row.name.title = showName ? event.title : '';
+        write(row.timing, timing);
+        write(row.countdown, countdown);
+        row.countdown.hidden = !countdown;
+        if (row.action) row.action.setAttribute('aria-label', t('Join meeting') + ': ' + (showName ? event.title : timing));
+      }
+      for (const [key, row] of items) if (!keys.has(key)) {
+        row.node.remove();
+        items.delete(key);
+      }
+      let index = 0;
+      for (const key of keys) {
+        const node = items.get(key).node;
+        if (list.children[index] !== node) list.insertBefore(node, list.children[index] ?? null);
+        index++;
+      }
+      list.hidden = !events.length;
+      const message = !events.length ? t(({ ready: 'No more events today', empty: 'No more events today',
+        setup: 'Connect a calendar' })[sample?.status] ?? 'Unavailable') :
+        sample.partial ? t('Some calendar events could not be included.') : '';
+      write(notice, sample?.message || message);
+      notice.hidden = !notice.textContent;
+    }
+
+    return { root, draw: paint, setVisible(value) {
+      if (value && !stop) stop = topic('next-event', settings).subscribe(paint);
+      if (!value) { stop?.(); stop = undefined; }
+    } };
+  }
+
   function card({ type, settings }, preview = false) {
     if (type === 'simhub') return telemetry(settings, preview);
-    const root = element('article', 'lastra-widget widget-info' + (type === 'next-event' ? ' widget-next-event' : ''));
-    let stop, signature, joining = false;
+    if (type === 'next-event') return agendaCard(settings, preview);
+    const root = element('article', 'lastra-widget widget-info');
+    let stop, signature;
     function draw(sample) {
       const model = describe(type, settings, sample);
       const next = JSON.stringify(model);
       if (signature === next) return;
       signature = next;
-      const { title, value, note, at, stale, rows, eventName, timing, join, active } = model;
-      if (type === 'next-event') {
-        root.dataset.active = String(Boolean(active));
-        const top = element('header', 'widget-header');
-        top.append(element('h3', 'widget-title', title));
-        if (timing) top.append(element('span', 'event-timing', timing));
-        const content = element('div', 'event-content');
-        if (eventName) {
-          const name = element('span', 'event-name', eventName);
-          name.title = eventName;
-          content.append(name);
-        }
-        content.append(element('strong', 'event-countdown', value));
-        if (note) content.append(element('span', 'widget-source', note));
-        root.replaceChildren(top, content);
-        if (join) {
-          const action = button(t('Join meeting'), async () => {
-            if (joining || preview) return;
-            joining = true;
-            action.disabled = true;
-            action.textContent = t('Joining…');
-            try {
-              const result = await api.dashboardAgenda({ type: 'join', token: join });
-              action.textContent = t(result.ok ? 'Meeting opened' : 'Meeting unavailable');
-              signature = undefined;
-            } catch { action.textContent = t('Meeting unavailable'); signature = undefined; }
-            finally { joining = false; action.disabled = false; }
-          }, { className: 'widget-action event-join', disabled: preview });
-          root.append(action);
-        }
-        return;
-      }
+      const { title, value, note, at, stale, rows } = model;
       const heading = element('header', 'widget-header');
       heading.append(element('h3', 'widget-title', title));
       const stamp = [preview && t('Sample'), stale && t('Stale'), at && time(at)].filter(Boolean).join(' · ');
@@ -207,7 +266,11 @@
     const weather = { latitude: 45, place: 'Torino', temperatureUnit: 'C', line: '18°C · Cloudy',
       forecast: [0, 1, 2].map(index => ({ index, low: 10 + index, high: 18 + index, label: 'Cloudy' })) };
     widget.draw(({ simhub: { status: 'ready', gear: '4', rpm: 6350, fuel: 28.5, delta: -0.216, flags: ['yellow'] }, weather: { weather }, forecast: { weather }, 'world-clock': now,
-      'next-event': { source: 'outlook', event: { title: 'Project review', startAt: now + 900000, endAt: now + 2700000, join: 'sample' } },
+      'next-event': { status: 'ready', source: 'outlook', events: [
+        { title: 'Project review', startAt: now - 900000, endAt: now + 900000, join: 'sample-1' },
+        { title: 'Team sync', startAt: now + 2700000, endAt: now + 4500000, join: 'sample-2' },
+        { title: 'Planning', startAt: now + 6300000, endAt: now + 8100000 },
+      ] },
       'market-watch': { symbols: ['AAPL','MSFT','NVDA'], rows: [{ symbol: 'AAPL', price: 100, change: 1.2 }, { symbol: 'MSFT', price: 200, change: -0.5 }, { symbol: 'NVDA', price: 125, change: 0 }], updatedAt: now },
       'sports-scores': { scores: [{ status: 'ready', games: [{ away: { team: 'NYK', score: '101' }, home: { team: 'BOS', score: '98' }, status: 'Q4' }] }] },
       'world-news': { news: [{ label: 'Sample news', status: 'ready', rows: [{ title: 'Market opening briefing' }, { title: 'Technology news' }] }] },

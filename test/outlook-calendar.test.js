@@ -128,3 +128,56 @@ test('Outlook sign-in persists only an encrypted refresh token and selects the n
   const local = new DashboardAgenda(path.join(dir, 'dashboard-agenda.json'), { outlook: resumed });
   assert.equal((await local.snapshot()).status, 'setup');
 });
+
+test('Outlook daily agenda preserves active events, joins individual rows, and removes finished events', async t => {
+  const dir = tempDir(t);
+  const now = new Date(2030, 0, 2, 12).getTime();
+  let time = now, graphReads = 0;
+  const opened = [];
+  const row = (id, start, end, changes = {}) => fixture({
+    id, subject: id, start: when(now + start * 60000), end: when(now + end * 60000),
+    onlineMeeting: { joinUrl: 'https://teams.microsoft.com/meet/' + (123456789 + start + 60) }, ...changes,
+  });
+  let rows = [
+    row('Later', 60, 90), row('Finished', -60, -15), row('Active', -10, 10),
+    row('All day', -720, 720, { isAllDay: true }), row('Next', 20, 40),
+    row('Tomorrow', 24 * 60, 24 * 60 + 30), row('Cancelled', 10, 20, { isCancelled: true }),
+  ];
+  const outlook = new OutlookCalendar(dir, {
+    storage, now: () => time, open: async url => opened.push(url),
+    oauth: async () => ({ url: 'https://login.microsoftonline.com/', redirect: 'http://localhost:43210/', verifier: 'verifier',
+      result: Promise.resolve({ status: 'received', code: 'code' }), cancel() {} }),
+    fetcher: async url => {
+      if (String(url).includes('/token')) return token();
+      graphReads++;
+      return Response.json({ value: rows });
+    },
+  });
+  t.after(() => outlook.close());
+  await outlook.connect(CLIENT);
+  for (let i = 0; i < 30 && !outlook.selected(); i++) await delay(5);
+  const agenda = new DashboardAgenda(path.join(dir, 'dashboard-agenda.json'), { outlook });
+  const first = await agenda.snapshot();
+  assert.deepEqual(first.events.map(item => item.title), ['Active', 'Next', 'Later', 'All day']);
+  assert.deepEqual(first.events.map(item => item.active), [true, false, false, true]);
+  assert.equal(first.events[3].join, null);
+  assert.equal(first.event.title, 'Active');
+  assert.equal(JSON.stringify(first).includes('https://'), false);
+  assert.equal((await agenda.request({ type: 'join', token: first.events[2].join }, () => true)).ok, true);
+  assert.equal(opened.at(-1), rows[0].onlineMeeting.joinUrl);
+  rows = rows.map(item => item.id === 'Later' ? { ...item, onlineMeeting: { joinUrl: 'https://teams.microsoft.com/meet/887654321' } } : item);
+  assert.equal((await agenda.request({ type: 'join', token: first.events[2].join }, () => true)).ok, false);
+  time = now + 10 * 60000;
+  const later = await agenda.snapshot();
+  assert.deepEqual(later.events.map(item => item.title), ['Next', 'Later', 'All day']);
+  assert.equal((await agenda.request({ type: 'join', token: first.events[0].join }, () => true)).ok, false);
+  time = now + 20 * 60000 - 1;
+  const before = await agenda.snapshot();
+  const reads = graphReads;
+  assert.equal(before.events[0].active, false);
+  time += 1;
+  assert.equal((await agenda.snapshot()).events[0].active, true);
+  assert.equal(graphReads, reads, 'meeting state updates even within the Graph cache lifetime');
+  time = new Date(2030, 0, 3, 0).getTime();
+  assert.deepEqual((await agenda.snapshot()).events.map(item => item.title), ['Tomorrow']);
+});

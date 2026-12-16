@@ -245,7 +245,7 @@
           if (!active) return;
           if (!pushed) publish(value);
           if (key === 'simhub') timer = setTimeout(update, value?.status === 'ready' ? (saving ? 250 : 100) : 500);
-          else if (key === 'agenda') timer = setTimeout(update, 10000);
+          else if (key === 'agenda') timer = setTimeout(update, 1500);
           else if (!subscribe) timer = setTimeout(update, 60000 - Date.now() % 60000);
         }
         update();
