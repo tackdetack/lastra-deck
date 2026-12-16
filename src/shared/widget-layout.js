@@ -78,7 +78,7 @@
       zone: { label: 'Time zone', value: 'local', choices: { local: 'Local', UTC: 'UTC', ...zones } },
       format: { label: 'Clock', value: '24', choices: { 12: '12 hours', 24: '24 hours' } },
     }),
-    'next-event': information('Next event', 'Dashboard calendar', 'Current or next appointment, countdown and one-touch join.', 'Connect Outlook or choose a local calendar in Settings → Dashboard.',
+    'next-event': information('Next event', 'Dashboard calendar', "Today's remaining appointments, countdowns and one-touch join.", 'Connect Outlook or choose a local calendar in Settings → Dashboard.',
       { detail: { label: 'Event detail', value: 'time', choices: { time: 'Time only', title: 'Time and title' } } }),
     'air-quality': information('Air quality', 'CAMS via Open-Meteo', 'Modelled air quality at your weather location.',
       'Choose Open-Meteo in Settings → Feeds. This tile sends the same coordinates to its air quality service.',

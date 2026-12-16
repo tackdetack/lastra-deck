@@ -71,8 +71,22 @@ function eventRecord(component, start, end, uid, now, original) {
     joinUrl: allDay ? null : conference(component) ?? (original ? conference(original) : null) };
 }
 
+// Use the PC's local midnight instead of a fixed 24-hour window (DST-safe).
+function dayEnd(now) {
+  const date = new Date(now);
+  date.setHours(24, 0, 0, 0);
+  return date.getTime();
+}
+
+function todayEvents(events, now) {
+  const end = dayEnd(now);
+  return events.filter(event => event.lastAt > now && event.startAt < end)
+    .sort((a, b) => Number(a.allDay) - Number(b.allDay) || a.startAt - b.startAt || a.endAt - b.endAt);
+}
+
 function recordsFor(components, now, budget) {
   const candidates = [];
+  const endToday = dayEnd(now);
   let partial = false;
   const byId = new Map();
   for (const [index, component] of components.entries()) {
@@ -121,7 +135,12 @@ function recordsFor(components, now, budget) {
         if (overrides.has(timeValue(occurrence))) continue;
         const { startDate, endDate } = event.getOccurrenceDetails(occurrence);
         const record = eventRecord(main, startDate, endDate, uid, now);
-        if (record) { candidates.push(record); completed = true; break; }
+        if (record) {
+          candidates.push(record);
+          // Collect every remaining occurrence today plus the first later
+          // occurrence, so the legacy next-event consumer still works.
+          if (record.startAt >= endToday) { completed = true; break; }
+        }
       }
       if (!completed) partial = true;
     } catch { partial = true; }
@@ -134,7 +153,7 @@ function parseAgenda(input, now) {
   const parsed = ICAL.parse(input.replace(/^\uFEFF/, ''));
   if (parsed?.[0] !== 'vcalendar') throw new Error('The calendar file needs a single iCalendar schedule.');
   const calendar = new ICAL.Component(parsed);
-  if (String(calendar.getFirstPropertyValue('method')).toUpperCase() === 'CANCEL') return { next: null, partial: false };
+  if (String(calendar.getFirstPropertyValue('method')).toUpperCase() === 'CANCEL') return { next: null, events: [], partial: false };
   const components = calendar.getAllSubcomponents('vevent');
   const { candidates, partial } = recordsFor(components.slice(0, MAX_EVENTS), now, { remaining: MAX_TOTAL_OCCURRENCES });
   candidates.sort((a, b) => a.startAt - b.startAt || a.endAt - b.endAt);
@@ -142,7 +161,7 @@ function parseAgenda(input, now) {
   const next = initial?.allDay && initial.startAt <= now
     ? candidates.find((item) => !item.allDay && item.startAt < initial.endAt) ?? initial
     : initial;
-  return { next, partial: partial || components.length > MAX_EVENTS };
+  return { next, events: todayEvents(candidates, now), partial: partial || components.length > MAX_EVENTS };
 }
 
-module.exports = { MAX_BYTES, joinLink, parseAgenda };
+module.exports = { MAX_BYTES, joinLink, parseAgenda, dayEnd, todayEvents };

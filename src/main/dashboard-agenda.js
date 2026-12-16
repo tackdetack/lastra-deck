@@ -7,7 +7,7 @@ const { createHmac, randomBytes } = require('node:crypto');
 const { Worker } = require('node:worker_threads');
 const { localProjectDirectory } = require('../../extensions/lastra-vscode/project-location');
 const { writeAtomic } = require('./write-atomic');
-const { MAX_BYTES } = require('./calendar-agenda');
+const { MAX_BYTES, dayEnd, todayEvents } = require('./calendar-agenda');
 
 const PARSE_TIMEOUT = 2500;
 const EMPTY_REFRESH = 60_000;
@@ -128,7 +128,7 @@ class DashboardAgenda {
     const at = this.now();
     const cached = this.cache;
     if (cached?.file === file && cached.stamp === stamp && at >= cached.at
-        && (cached.schedule.next ? at < cached.schedule.next.lastAt : at - cached.at < EMPTY_REFRESH)) return cached;
+        && at < dayEnd(cached.at) && (cached.schedule.next ? at < cached.schedule.next.lastAt : at - cached.at < EMPTY_REFRESH)) return cached;
     const failed = this.failed;
     if (failed?.file === file && failed.stamp === stamp && at >= failed.at && at - failed.at < EMPTY_REFRESH) throw failed.error;
     if (!this.inFlight) {
@@ -144,9 +144,9 @@ class DashboardAgenda {
     return result;
   }
 
-  token(sample) {
-    const { uid, startAt, joinUrl } = sample.schedule.next;
-    return createHmac('sha256', this.key).update(JSON.stringify([this.revision, sample.file, sample.stamp, uid, startAt, joinUrl])).digest('hex').slice(0, 32);
+  token(sample, event = sample.schedule.next) {
+    const { uid, startAt, endAt, joinUrl } = event;
+    return createHmac('sha256', this.key).update(JSON.stringify([this.revision, sample.file, sample.stamp, uid, startAt, endAt, joinUrl])).digest('hex').slice(0, 32);
   }
 
   async snapshot() {
@@ -159,10 +159,14 @@ class DashboardAgenda {
     try {
       const sample = await this.sample();
       const { next, partial } = sample.schedule;
-      if (!next || this.now() >= next.lastAt) return { status: 'empty', selected: true, partial, event: null };
-      const { title, startAt, endAt, allDay, joinUrl } = next;
-      return { status: 'ready', selected: true, partial,
-        event: { title, startAt, endAt, allDay, active: startAt <= this.now(), join: joinUrl ? this.token(sample) : null } };
+      const now = this.now();
+      const current = next && now < next.lastAt ? next : null;
+      const present = event => ({
+        title: event.title, startAt: event.startAt, endAt: event.endAt, allDay: event.allDay,
+        active: event.startAt <= now, join: event.joinUrl ? this.token(sample, event) : null,
+      });
+      return { status: current ? 'ready' : 'empty', selected: true, partial,
+        event: current ? present(current) : null, events: todayEvents(sample.schedule.events, now).map(present) };
     } catch (error) {
       return { status: error instanceof AgendaError ? error.status : 'unavailable', selected: true, event: null,
         message: error instanceof AgendaError ? error.message : 'The selected calendar file is unavailable.' };
@@ -221,12 +225,14 @@ class DashboardAgenda {
     const revision = this.revision;
     let sample;
     try { sample = await this.sample(); } catch { throw new AgendaError('unavailable', changed); }
-    const next = sample?.schedule.next;
-    if (!next?.joinUrl || this.token(sample) !== token || await fileStamp(sample.file).catch(() => null) !== sample.stamp
-        || this.now() >= next.lastAt || revision !== this.revision || !guard()) {
+    const now = this.now();
+    const event = sample && [...todayEvents(sample.schedule.events, now), sample.schedule.next]
+      .find(item => item?.joinUrl && item.lastAt > now && this.token(sample, item) === token);
+    if (!event || await fileStamp(sample.file).catch(() => null) !== sample.stamp
+        || this.now() >= event.lastAt || revision !== this.revision || !guard()) {
       throw new AgendaError('unavailable', changed);
     }
-    try { await this.open(next.joinUrl); }
+    try { await this.open(event.joinUrl); }
     catch { throw new AgendaError('unavailable', 'Windows could not open the meeting link.'); }
   }
 
