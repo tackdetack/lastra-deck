@@ -11,7 +11,7 @@ function bridge(snapshot) {
   const { window } = globalThis;
   window.LastraI18n = { t: value => value };
   window.LastraReadingTime = { lastReading: () => '' };
-  window.LastraDeckViews = { setPanel: (node, visible) => { node.hidden = !visible; } };
+  window.LastraDeckViews = { allows: () => true, setPanel: (node, visible) => { node.hidden = !visible; } };
   window.mountLastraTouchKeyboard = () => {};
   window.lastra = {
     getAppViews: async () => snapshot,
