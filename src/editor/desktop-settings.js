@@ -82,6 +82,10 @@
       ['Navigation and input', 'deck-navigation-heading', 'view only auto follow reveal desktop navigazione sola lettura app gesto'],
       ['Deck organization', 'deck-organization-heading', 'favorite pinned pages apps mixer preferiti pagine app fissate'],
     ],
+    'deck-view-settings': [
+      ['View switcher', 'deck-views-primary-heading', 'visible views hide show dashboard stats feeds aquarium habitats world monitor'],
+      ['Optional tabs and tools', 'deck-views-tabs-heading', 'disable pet pets emoji apps obs tools hide tabs'],
+    ],
     'deck-shortcut-settings': [['Global keyboard shortcuts', 'global-shortcuts-heading', 'hotkeys keybind ctrl tasti rapidi scorciatoie combinazioni']],
     'pet-settings': [
       ['Animal', 'pet-species-heading', 'tamagotchi species character cat fox animale specie personaggio gatto volpe'],
@@ -116,10 +120,13 @@
       ['Grafana dashboard URL', 'grafana-heading', 'grafana link collegamento'],
     ],
     'feeds-settings-panel': [
-      ['Visible views', 'feeds-views-heading', 'hide show dashboard stats feeds nascondi mostra viste'],
       ['Weather', 'feeds-weather-heading', 'openweather open meteo city location città posizione'],
       ['Quotes', 'feeds-quotes-heading', 'yahoo finnhub stooq stocks market azioni quotazioni borsa'],
       ['Currencies', 'feeds-currency-heading', 'forex eur usd rates valute cambi'],
+      ['World Monitor', 'world-monitor-settings-heading', 'world monitor dashboards stocks scores news tv'],
+      ['Sports scores', 'world-monitor-scores-heading', 'league nfl nba mlb nhl favorite teams scores'],
+      ['News feeds', 'world-monitor-news-heading', 'rss atom headlines news'],
+      ['Live video', 'world-monitor-video-heading', 'bloomberg youtube tv livestream'],
     ],
     'tool-settings': [['Quick decision pick list', 'tool-settings-heading', 'quick decision choices elenco decisione rapida']],
     'production-settings': [['Show OBS controls on the deck', 'production-settings-heading', 'stream scene countdown rundown regia scene conto']],

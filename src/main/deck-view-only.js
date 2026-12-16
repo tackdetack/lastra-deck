@@ -12,7 +12,7 @@ const PASSIVE = new Set([
   'stats:read', 'stats:stop', 'stats:tab', 'media:snapshot', 'media:player-peak', 'display:backlight:read',
   'app-views:list', 'app-views:data', 'deck:badges:read', 'audio:peaks', 'audio:apps:list',
   'audio:outputs:list', 'key:confirmation:cancel', 'emoji:catalog', 'desktop-reveal:begin', 'obs:preview', 'obs:timing', 'production:timers:read',
-  'update:status', 'feeds:read', 'widgets:source',
+  'update:status', 'feeds:read', 'world-monitor:read', 'widgets:source',
 ]);
 
 function deckRequestAllowed(channel, command) {

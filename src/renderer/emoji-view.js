@@ -201,6 +201,7 @@
   }
 
   async function open() {
+    if (!window.LastraDeckViews.allows('emoji')) return;
     const current = ++session;
     window.LastraDeckViews.setPanel(panel, true);
     tab.setAttribute('aria-expanded', 'true');

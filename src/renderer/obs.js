@@ -99,6 +99,7 @@
   }
 
   function setOpen(open) {
+    if (open && !window.LastraDeckViews.allows('obs')) return;
     tab.setAttribute('aria-expanded', String(open));
     window.LastraDeckViews.setPanel(panel, open);
     confirmation = null;
@@ -376,6 +377,10 @@
   volume.addEventListener('pointercancel', stopDrag);
   volume.addEventListener('pointerup', () => setTimeout(() => { if (dragging) stopDrag(); }, 0));
 
+  document.addEventListener('lastra:view-options', () => {
+    tab.hidden = !configured() || !window.LastraDeckViews.allows('obs');
+    if (tab.hidden && !panel.hidden) setOpen(false);
+  });
   api.onObs((view) => {
     if (state.generation !== view.generation) {
       busy = null;
@@ -388,7 +393,7 @@
     if (state.detail?.id !== view.detail?.id || state.sourceScene !== view.sourceScene) pages.filters = 0;
     state = view;
     receivedState = true;
-    tab.hidden = !configured();
+    tab.hidden = !configured() || !window.LastraDeckViews.allows('obs');
     if (openOnFirstState && !tab.hidden && !window.LastraDeckViews.active) setOpen(true);
     openOnFirstState = false;
     if (tab.hidden && !panel.hidden) setOpen(false);

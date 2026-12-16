@@ -11,10 +11,9 @@ window.bindLastraFeeds = function bindLastraFeeds(api) {
   const editor = byId('feeds-fields');
   const saveButton = byId('feeds-save');
   const boardLimit = 8;
-  if (!byId('feeds-enabled') || !api.getFeeds) return;
+  if (!editor || !api.getFeeds) return;
 
   const fields = {
-    enabled: byId('feeds-enabled'), dashboard: byId('feeds-dashboard'), stats: byId('feeds-stats'),
     temperatureUnit: byId('feeds-temperature-unit'),
     weatherProvider: byId('feeds-weather-provider'), weatherKey: byId('feeds-weather-key'),
     placeQuery: byId('feeds-place-query'), placeResults: byId('feeds-place-results'),
@@ -81,9 +80,6 @@ window.bindLastraFeeds = function bindLastraFeeds(api) {
   }
 
   function show(settings) {
-    fields.enabled.checked = settings.views?.feeds !== false && settings.enabled !== false;
-    fields.dashboard.checked = settings.views.dashboard !== false;
-    fields.stats.checked = settings.views.stats !== false;
     fields.weatherProvider.value = settings.weather.provider;
     fields.temperatureUnit.value = settings.weather.temperatureUnit === 'F' ? 'F' : 'C';
     fields.weatherKey.value = '';
@@ -136,8 +132,6 @@ window.bindLastraFeeds = function bindLastraFeeds(api) {
     if (!fields.quotesKey.disabled && fields.quotesKey.value.trim()) quotes.apiKey = fields.quotesKey.value;
     try {
       const saved = await api.setFeeds({
-        enabled: fields.enabled.checked,
-        views: { dashboard: fields.dashboard.checked, stats: fields.stats.checked },
         weather, quotes, currencies: { pairs },
       });
       show(saved);

@@ -1,0 +1,195 @@
+'use strict';
+
+const { readJsonSettings, writeJsonSettings } = require('./json-settings-file');
+const { readResponseText } = require('./response-text');
+const { entries } = require('./widget-sources');
+const { isPrivateHost } = require('./private-host');
+const { normalizeEntry } = require('./web-embed-config');
+
+const LEAGUES = Object.freeze({ NFL: 'football/nfl', NBA: 'basketball/nba', MLB: 'baseball/mlb', NHL: 'hockey/nhl' });
+const BOARDS = ['stocks', 'scores', 'news', 'video'];
+const BLOOMBERG_CHANNEL = 'UCIALMKvObZNtJ6AmdCLP7Lg';
+const BLOOMBERG_FALLBACK = 'QB5BNdBFujE';
+const DEFAULT_WORLD = {
+  version: 1, boards: { stocks: true, scores: true, news: true, video: true }, leagues: Object.keys(LEAGUES), teams: [],
+  news: [{ label: 'BBC World', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
+    { label: 'BBC Business', url: 'https://feeds.bbci.co.uk/news/business/rss.xml' },
+    { label: 'BBC Technology', url: 'https://feeds.bbci.co.uk/news/technology/rss.xml' }],
+  video: { source: 'bloomberg', name: 'Bloomberg Television', url: '', autoplay: false },
+};
+const clean = (value, limit = 100) => typeof value === 'string' ? value.replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim().slice(0, limit) : '';
+
+function publicHttps(value) {
+  const url = new URL(value);
+  if (typeof value !== 'string' || value.length > 2048 || url.protocol !== 'https:' || url.username || url.password
+    || url.port || isPrivateHost(url.hostname)) throw Error('Use a public HTTPS address.');
+  return url.href;
+}
+
+function normalizeWorld(raw = {}) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid World Monitor settings.');
+  const boards = Object.fromEntries(BOARDS.map(board => [board, raw.boards?.[board] !== false]));
+  const leagues = raw.leagues ?? DEFAULT_WORLD.leagues;
+  if (!Array.isArray(leagues) || leagues.some(league => !Object.hasOwn(LEAGUES, league))) throw Error('Choose supported sports leagues.');
+  const teams = raw.teams ?? [];
+  if (!Array.isArray(teams) || teams.length > 30 || teams.some(team => typeof team !== 'string' || !/^[A-Z0-9]{2,8}$/i.test(team))) {
+    throw Error('Enter team abbreviations such as NYK or NYG (up to 30).');
+  }
+  const news = raw.news ?? DEFAULT_WORLD.news;
+  if (!Array.isArray(news) || news.length > 8) throw Error('Use up to eight RSS or Atom feeds.');
+  const used = new Set();
+  const sources = news.map(item => {
+    const label = clean(item?.label, 60), url = publicHttps(item?.url);
+    if (!label || used.has(url)) throw Error('Enter a label and unique HTTPS URL for each news feed.');
+    used.add(url);
+    return { label, url };
+  });
+  const video = raw.video ?? DEFAULT_WORLD.video;
+  if (!['bloomberg', 'youtube'].includes(video.source)) throw Error('Choose Bloomberg or a custom YouTube stream.');
+  let url = '', name = 'Bloomberg Television';
+  if (video.source === 'youtube') {
+    name = clean(video.name, 80) || 'Live video';
+    // A single video/live link, not a playlist or arbitrary webpage.
+    const entry = normalizeEntry({ id: 'world-live', name, kind: 'youtube', url: video.url });
+    if (!/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/.test(entry.external)) throw Error('Enter a YouTube video or live stream link.');
+    url = entry.external;
+  }
+  return { version: 1, boards, leagues: [...new Set(leagues)], teams: [...new Set(teams.map(team => team.toUpperCase()))],
+    news: sources, video: { source: video.source, name, url, autoplay: video.autoplay === true } };
+}
+
+function scoreboard(data, teams = []) {
+  if (!Array.isArray(data?.events)) throw Error('Invalid scoreboard.');
+  return data.events.slice(0, 120).flatMap(event => {
+    const game = event?.competitions?.[0];
+    const competitors = game?.competitors;
+    if (!Array.isArray(competitors) || competitors.length !== 2) return [];
+    const status = game.status ?? event.status;
+    const state = status?.type?.state;
+    if (!['pre', 'in', 'post'].includes(state)) return [];
+    const side = key => {
+      const competitor = competitors.find(team => team.homeAway === key);
+      const team = clean(competitor?.team?.abbreviation, 8);
+      const score = competitor?.score;
+      return team ? { team, name: clean(competitor?.team?.shortDisplayName, 50) || team,
+        score: state !== 'pre' && /^[\d]{1,4}$/.test(String(score)) ? String(score) : '' } : null;
+    };
+    const home = side('home'), away = side('away');
+    if (!home || !away || (teams.length && !teams.includes(home.team.toUpperCase()) && !teams.includes(away.team.toUpperCase()))) return [];
+    const date = Date.parse(event.date);
+    return [{ home, away, state, status: clean(status?.type?.shortDetail, 55) || (state === 'post' ? 'Final' : state === 'in' ? 'In progress' : 'Scheduled'),
+      date: Number.isFinite(date) ? date : null }];
+  }).sort((a, b) => Number(b.state === 'in') - Number(a.state === 'in')).slice(0, 24);
+}
+
+function bloombergVideo(data, now = Date.now()) {
+  const row = data?.data?.liveVideoResolved?.channels?.[BLOOMBERG_CHANNEL];
+  const when = Date.parse(row?.resolvedAt);
+  return typeof row?.videoId === 'string' && /^[A-Za-z0-9_-]{11}$/.test(row.videoId)
+    && Number.isFinite(when) && when <= now && now - when < 24 * 3600000 ? row.videoId : BLOOMBERG_FALLBACK;
+}
+
+class WorldMonitor {
+  constructor(file, { fetcher = globalThis.fetch, now = Date.now, openExternal = async () => {} } = {}) {
+    this.file = file;
+    this.fetcher = fetcher;
+    this.now = now;
+    this.openExternal = openExternal;
+    this.current = readJsonSettings(file, { maxBytes: 32768, parse(data) {
+      if (data?.version !== 1) throw Error('Invalid World Monitor settings.');
+      return normalizeWorld(data);
+    }, fallback: () => normalizeWorld() });
+    this.cache = new Map();
+  }
+
+  settings() { return this.current; }
+
+  set(value) {
+    const next = normalizeWorld(value);
+    writeJsonSettings(this.file, next, { space: 2, failure: 'Could not save World Monitor settings.' });
+    this.current = next;
+    this.cache.clear();
+    return next;
+  }
+
+  async request(url, limit = 1024 * 1024) {
+    const response = await this.fetcher(url, { signal: AbortSignal.timeout(8000), redirect: 'error', credentials: 'omit' });
+    return readResponseText(response, limit);
+  }
+
+  async sample(key, interval, read) {
+    let item = this.cache.get(key);
+    if (!item) { item = { attempted: -Infinity }; this.cache.set(key, item); }
+    if (!item.pending && this.now() - item.attempted >= interval) {
+      item.attempted = this.now();
+      item.pending = Promise.resolve().then(read).then(value => {
+        item.value = value;
+        item.updatedAt = this.now();
+        item.error = false;
+      }).catch(() => { item.error = true; }).finally(() => { item.pending = null; });
+    }
+    await item.pending;
+    const freshEnough = this.now() - item.updatedAt <= 3600000;
+    return { status: freshEnough ? item.error ? 'stale' : 'ready' : 'unavailable', updatedAt: freshEnough ? item.updatedAt : null,
+      value: freshEnough ? item.value : null };
+  }
+
+  async snapshot() {
+    const config = this.current;
+    const [scores, news] = await Promise.all([
+      Promise.all((config.boards.scores ? config.leagues : []).map(async league => {
+        const result = await this.sample('sports:' + league, 60000, async () => {
+          const data = JSON.parse(await this.request('https://site.api.espn.com/apis/site/v2/sports/' + LEAGUES[league] + '/scoreboard?limit=100'));
+          return scoreboard(data, config.teams);
+        });
+        return { league, status: result.status, updatedAt: result.updatedAt, games: result.value ?? [] };
+      })),
+      Promise.all((config.boards.news ? config.news : []).map(async source => {
+        const result = await this.sample('news:' + source.url, 300000, async () => entries(await this.request(source.url, 512 * 1024), { ...source, filter: '' }));
+        return { label: source.label, status: result.status, updatedAt: result.updatedAt,
+          rows: (result.value ?? []).map(({ title, token }) => ({ title, token })) };
+      })),
+    ]);
+    if (config !== this.current) return this.snapshot();
+    return { boards: config.boards, scores, news, video: { name: config.video.name, autoplay: config.video.autoplay } };
+  }
+
+  async openNews(token) {
+    if (!this.current.boards.news || typeof token !== 'string') return false;
+    for (const source of this.current.news) {
+      const item = this.cache.get('news:' + source.url);
+      const row = item?.value?.find(row => row.token === token);
+      if (!row || this.now() - item.updatedAt > 3600000) continue;
+      await this.openExternal(publicHttps(row.url));
+      return true;
+    }
+    return false;
+  }
+
+  async videoEntry() {
+    const config = this.current;
+    if (!config.boards.video) throw Error('Live video is disabled.');
+    const video = config.video;
+    let url = video.url;
+    if (video.source === 'bloomberg') {
+      const result = await this.sample('bloomberg:video', 600000, async () => bloombergVideo(JSON.parse(
+        await this.request('https://api.worldmonitor.app/api/bootstrap?keys=liveVideoResolved&public=1')), this.now()));
+      url = 'https://www.youtube.com/watch?v=' + (result.value ?? BLOOMBERG_FALLBACK);
+    }
+    if (config !== this.current) throw Error('Video settings changed.');
+    const entry = normalizeEntry({ id: 'world-live', name: video.name, kind: 'youtube', url });
+    const player = new URL(entry.url);
+    player.searchParams.set('autoplay', '1');
+    player.searchParams.set('mute', '1');
+    return { ...entry, url: player.href, external: video.source === 'bloomberg' ? 'https://www.youtube.com/@markets/live' : entry.external };
+  }
+
+  async openVideo() {
+    if (!this.current.boards.video) return false;
+    const video = this.current.video;
+    await this.openExternal(video.source === 'bloomberg' ? 'https://www.youtube.com/@markets/live' : video.url);
+    return true;
+  }
+}
+
+module.exports = { WorldMonitor, normalizeWorld, scoreboard, bloombergVideo, LEAGUES };

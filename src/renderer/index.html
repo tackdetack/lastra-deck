@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="look.css">
   <link rel="stylesheet" href="dashboard.css">
   <link rel="stylesheet" href="feeds.css">
+  <link rel="stylesheet" href="world-monitor.css">
   <link rel="stylesheet" href="dashboard-pomodoro.css">
   <link rel="stylesheet" href="dashboard-agenda.css">
   <link rel="stylesheet" href="stats.css">
@@ -117,7 +118,7 @@
         <div id="speaker-output-devices" role="group" aria-label="Output devices"></div>
       </section>
     </div>
-    <button id="dashboard-switch" class="dashboard-icon-button" type="button" aria-controls="deck dashboard-panel stats-panel feeds-panel aquarium-panel"
+    <button id="dashboard-switch" class="dashboard-icon-button" type="button" aria-controls="deck dashboard-panel stats-panel feeds-panel world-monitor-panel aquarium-panel"
       data-next="dashboard" aria-label="Show Dashboard" title="Show Dashboard">
       <svg class="dashboard-icon dashboard-switch-dashboard" viewBox="0 0 24 24" aria-hidden="true">
         <rect x="3" y="3" width="7" height="10" rx="1"/>
@@ -140,6 +141,7 @@
         <path d="M12 3v3M6 8a6 6 0 0 1 12 0c0 4-3 5-3 9H9c0-4-3-5-3-9M9 21h6"/>
         <path d="M4 14h4M16 14h4"/>
       </svg>
+      <svg class="dashboard-icon dashboard-switch-world-monitor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
       <svg class="dashboard-icon dashboard-switch-aquarium" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M3 12c3.4-5.5 9.7-6.1 14-1l4-3v8l-4-3c-4.3 5.1-10.6 4.5-14-1Z"/>
         <path d="M8.2 11.8h.1m3.4-4.1 1.1-3 2.6 4.5"/>
@@ -182,6 +184,9 @@
             <svg class="dashboard-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.1-3.1a6 6 0 0 1-7.3 7.3l-7.9 7.9a2.1 2.1 0 0 1-3-3l7.9-7.9a6 6 0 0 1 7.3-7.3z"/>
             </svg>
+          </button>
+          <button id="direct-apps-tab" class="dashboard-icon-button" type="button" aria-label="Apps" title="Apps" aria-controls="app-views-panel" hidden>
+            <svg class="dashboard-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
           </button>
           <button id="obs-tab" type="button" aria-controls="obs-panel" aria-expanded="false" hidden>OBS</button>
           <button id="emoji-tab" class="dashboard-icon-button" type="button" aria-label="Emoji" title="Emoji"
@@ -636,6 +641,37 @@
         <div class="feeds-board" id="feeds-board"></div>
       </div>
     </section>
+    <section id="world-monitor-panel" aria-label="World Monitor" hidden>
+      <header class="world-header">
+        <h2>World Monitor</h2>
+        <button type="button" id="world-refresh" aria-label="Refresh World Monitor" title="Refresh">Refresh</button>
+        <p id="world-status" role="status"></p>
+      </header>
+      <div id="world-boards">
+        <article class="world-card world-video" data-board="video">
+          <h3 id="world-video-name">Bloomberg Television</h3>
+          <div id="world-video-viewport"><span>Start live video</span></div>
+          <div class="world-video-controls">
+            <button type="button" id="world-video-play">Play video</button>
+            <button type="button" id="world-video-browser">Open in browser</button>
+          </div>
+          <p id="world-video-status" class="world-note" role="status">Starts muted</p>
+        </article>
+        <article class="world-card" data-board="stocks">
+          <h3>Stocks</h3><p id="world-stocks-status" class="world-note"></p>
+          <div id="world-stocks" class="world-list"></div>
+        </article>
+        <article class="world-card" data-board="scores">
+          <h3>Sports scores</h3><p class="world-note">ESPN scoreboard</p>
+          <div id="world-scores" class="world-list"></div>
+        </article>
+        <article class="world-card" data-board="news">
+          <h3>News</h3><p class="world-note">RSS headlines · Tap to read</p>
+          <div id="world-news" class="world-list"></div>
+        </article>
+      </div>
+    </section>
+
     <section id="stats-panel" aria-label="Stats" hidden>
       <header class="stats-header">
         <div class="stats-clock">
@@ -1051,6 +1087,7 @@
   <script src="dashboard-agenda.js"></script>
   <script src="dashboard.js"></script>
   <script src="feeds.js"></script>
+  <script src="world-monitor.js"></script>
   <script src="stats-layout.js"></script>
   <script src="stats-timeline.js"></script>
   <script src="stats-processes.js"></script>

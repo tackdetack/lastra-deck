@@ -14,13 +14,13 @@
   const REVEAL_DISTANCE = 100;
   const PROMPT_ARM_MS = 350;
   const VIEWS = {
-    'dashboard-panel': 'dashboard', 'stats-panel': 'stats', 'feeds-panel': 'feeds', 'obs-panel': 'obs',
+    'dashboard-panel': 'dashboard', 'stats-panel': 'stats', 'feeds-panel': 'feeds', 'world-monitor-panel': 'world-monitor', 'obs-panel': 'obs',
     'app-views-panel': 'apps', 'emoji-panel': 'emoji', 'aquarium-panel': 'aquarium',
   };
   const VIEW_BUTTONS = { obs: 'obs-tab', apps: 'app-views-tab', emoji: 'emoji-tab' };
   // Views that replace Deck Keys and leave the navigation row in place.
   const SIDE_VIEWS = ['emoji-panel', 'obs-panel', 'app-views-panel', 'pet-habitat'];
-  const VIEW_LABELS = { keys: 'Deck keys', dashboard: 'Dashboard', stats: 'Stats', feeds: 'Feeds', aquarium: 'Habitats' };
+  const VIEW_LABELS = { keys: 'Deck keys', dashboard: 'Dashboard', stats: 'Stats', feeds: 'Feeds', 'world-monitor': 'World Monitor', aquarium: 'Habitats' };
 
   const api = window.lastra;
   const { t, set: setLanguage } = window.LastraI18n;
@@ -42,8 +42,12 @@
   const dashboard = document.getElementById('dashboard-panel');
   const stats = document.getElementById('stats-panel');
   const feedsPanel = document.getElementById('feeds-panel');
+  const worldPanel = document.getElementById('world-monitor-panel');
   const aquariumPanel = document.getElementById('aquarium-panel');
   let viewCycle = ['keys', 'dashboard', 'stats', 'feeds'];
+  let enabledViews = {};
+  const viewAllowed = view => view === 'keys' || enabledViews[view] !== false;
+  const panelView = panel => panel?.id === 'pet-habitat' ? 'pet' : VIEWS[panel?.id];
   const viewSwitch = document.getElementById('dashboard-switch');
   const statusEl = document.getElementById('status');
   const homeNotification = document.getElementById('home-notification');
@@ -144,6 +148,7 @@
     actions: {
       world: () => showPrimaryView('aquarium'),
       pet(expanded) {
+        if (!viewAllowed('pet')) return;
         document.getElementById('pet-tab').click();
         if (expanded) document.getElementById('pet-expand').click();
       },
@@ -164,10 +169,16 @@
     },
   });
 
+  const directApps = document.getElementById('direct-apps-tab');
+  directApps.addEventListener('click', () => document.getElementById('app-views-tab').click());
+
   function renderQuickTools() {
+    directApps.hidden = !(api && profile && !viewAllowed('tools') && viewAllowed('apps'));
+    directApps.setAttribute('aria-pressed', String(activeView?.id === 'app-views-panel'));
     quickTools.render({
       // Emoji, OBS and Apps keep the Tools button, so the row of buttons does not move.
-      visible: Boolean(api && profile && (!activeView || SIDE_VIEWS.includes(activeView.id))),
+      visible: Boolean(api && profile && viewAllowed('tools') && (!activeView || SIDE_VIEWS.includes(activeView.id))),
+      views: enabledViews,
       readOnly: profile?.viewOnly === true,
       revision: profile?.revision,
       runningFlows: [...keyFeedback].filter(([, entry]) => entry.pending && entry.progress && !entry.unavailable)
@@ -198,14 +209,17 @@
     updateShortcutSearch(profile, !activeView);
     const next = nextPrimaryView();
     viewSwitch.dataset.next = next;
+    viewSwitch.hidden = Boolean(api && viewCycle.length === 1 && !activeView && !aquariumPreview);
     viewSwitch.title = t(aquariumPreview ? 'End habitat preview' : 'Show ' + VIEW_LABELS[next]);
     viewSwitch.setAttribute('aria-label', viewSwitch.title);
   }
 
   function showPrimaryView(view) {
+    if (!viewAllowed(view)) return;
     if (view === 'dashboard') window.LastraDashboard?.setOpen(true);
     else if (view === 'stats') window.LastraStats?.setOpen(true);
     else if (view === 'feeds') window.LastraFeeds?.setOpen(true);
+    else if (view === 'world-monitor') window.LastraWorldMonitor?.setOpen(true);
     else if (view === 'aquarium') window.LastraDeckViews.setPanel(aquariumPanel, true);
     else closeActiveView();
   }
@@ -216,11 +230,19 @@
       return;
     }
     aquariumPreview = next.aquariumPreview === true;
+    if (next.enabledViews && typeof next.enabledViews === 'object') {
+      enabledViews = next.enabledViews;
+      document.getElementById('emoji-tab').hidden = !viewAllowed('emoji');
+      document.getElementById('app-views-tab').hidden = !viewAllowed('apps');
+      if (activeView && !viewAllowed(panelView(activeView))) closeActiveView();
+      document.dispatchEvent(new Event('lastra:view-options'));
+      renderQuickTools();
+    }
     if (Array.isArray(next.views) && next.views.length) {
       viewCycle = next.views;
       updateViewSwitch();
     }
-    savedView = Object.hasOwn(VIEW_LABELS, next.view) && !viewCycle.includes(next.view) ? 'keys' : next.view;
+    savedView = !viewAllowed(next.view) || (Object.hasOwn(VIEW_LABELS, next.view) && !viewCycle.includes(next.view)) ? 'keys' : next.view;
     if (next.statsTab) window.LastraStats?.selectTab(next.statsTab);
     if (Number.isSafeInteger(next.sheet) && quickSheet !== next.sheet) {
       quickTools.close();
@@ -252,6 +274,7 @@
   window.LastraDeckViews = {
     get paused() { return pausePanels; },
     get active() { return activeView; },
+    allows: viewAllowed,
     setPetExpanded(expanded) {
       stage.toggleAttribute('data-pet-expanded', expanded);
       fitStage();
@@ -260,6 +283,7 @@
       updateClock();
     },
     setPanel(panel, open, { remember = true } = {}) {
+      if (open && !viewAllowed(panelView(panel))) return;
       closeKeyFeedback();
       if (open) {
         closePageDirectory();
@@ -267,7 +291,7 @@
       }
       if (open && activeView !== panel) closeActiveView();
       if (open) showPageMatch(false);
-      const fullPanel = (item) => item === dashboard || item === stats || item === feedsPanel || item === aquariumPanel;
+      const fullPanel = (item) => item === dashboard || item === stats || item === feedsPanel || item === worldPanel || item === aquariumPanel;
       const wasFullPanel = fullPanel(activeView);
       const wasAquarium = activeView === aquariumPanel;
       panel.hidden = !open;
@@ -1707,7 +1731,7 @@
     const inStats = activeView === stats;
     const inDashboard = activeView === dashboard;
     const inFeeds = activeView === feedsPanel;
-    if (inStats || inDashboard || inFeeds || activeView === aquariumPanel) {
+    if (inStats || inDashboard || inFeeds || activeView === worldPanel || activeView === aquariumPanel) {
       renderClockTime(document.getElementById('corner-time'), parts, showClockSeconds);
       if (inStats || inDashboard) renderClockTime(document.getElementById(inStats ? 'stats-time' : 'dashboard-time'), parts, showClockSeconds);
       const day = now.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' });
@@ -1879,7 +1903,7 @@
         await new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
       }
       applyDeckNavigation(pendingNavigation ?? { view: initial.deckView, statsTab: initial.deckStatsTab,
-        sheet: initial.deckSheet, views: initial.deckViewCycle });
+        sheet: initial.deckSheet, views: initial.deckViewCycle, enabledViews: initial.deckViewOptions });
       pendingNavigation = undefined;
     }
     tickClock();
