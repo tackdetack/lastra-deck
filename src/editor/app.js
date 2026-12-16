@@ -127,16 +127,7 @@ window.bindLastraAppearance(api, (settings) => {
   stageSurface.dataset.lookBackdrop = window.LastraAppearance.plainLook(settings) ? 'plain' : settings.backdrop;
   if (largeKeys === settings.largeKeys) return;
   largeKeys = settings.largeKeys;
-  const sidePreview = document.querySelector('.stage-stats');
-  if (sidePreview && draft) {
-    const custom = draft.sidebar?.mode === 'widgets';
-    sidePreview.style.gridTemplateColumns = custom ? 'repeat(4, minmax(0, 1fr))' : '';
-    sidePreview.replaceChildren(...(custom ? groupWidgetPlacements(draft.sidebar.widgets).map(({ layout, members }) => {
-      const item = node('span', '', members.map(widget => t(widgetCatalog[widget.type]?.name ?? widget.type)).join(' / '));
-      if (layout) item.style.gridColumn = (layout.column + 1) + ' / span ' + layout.cols;
-      return item;
-    }) : ['CPU', 'RAM', 'GPU'].map(name => node('span', '', name))));
-  }
+  renderSidebarPreview();
   refreshProfileGrid?.();
   refreshPageGrid?.();
 });
@@ -322,6 +313,23 @@ function currentGrid() {
   return pageId === BAR_PAGE_ID ? BAR_GRID : currentPage().grid ?? draft.grid;
 }
 
+function renderSidebarPreview() {
+  const sidePreview = document.querySelector('.stage-stats');
+  if (!sidePreview || !draft) return;
+  const custom = draft.sidebar?.mode === 'widgets';
+  sidePreview.classList.toggle('custom-widget-grid', custom);
+  sidePreview.style.gridTemplateColumns = custom ? 'repeat(' + SIDEBAR_GRID.cols + ', minmax(0, 1fr))' : '';
+  sidePreview.style.gridTemplateRows = custom ? 'repeat(' + SIDEBAR_GRID.rows + ', minmax(0, 1fr))' : '';
+  sidePreview.replaceChildren(...(custom ? groupWidgetPlacements(draft.sidebar.widgets).map(({ layout, members }) => {
+    const item = node('span', '', members.map(widget => t(widgetCatalog[widget.type]?.name ?? widget.type)).join(' / '));
+    if (layout) {
+      item.style.gridColumn = (layout.column + 1) + ' / span ' + layout.cols;
+      item.style.gridRow = (layout.row + 1) + ' / span ' + layout.rows;
+    }
+    return item;
+  }) : ['CPU', 'RAM', 'GPU'].map(name => node('span', '', name))));
+}
+
 function showWidgets(surface, widgetId) {
   const bar = surface === 'bar';
   const sidebar = surface === 'sidebar';
@@ -331,6 +339,7 @@ function showWidgets(surface, widgetId) {
     title: sidebar ? t('Right-side widgets') : bar ? t('Persistent bar widgets') : `${target.name} widgets`,
     compact: bar,
     grid: sidebar ? SIDEBAR_GRID : bar ? BAR_GRID : currentGrid(),
+    defaultSize: sidebar ? { cols: 1, rows: 1 } : undefined,
     allowedTypes: sidebar ? SIDEBAR_WIDGET_TYPES : undefined,
     keys: target.keys ?? [],
     widgets: target.widgets ?? [],
@@ -344,6 +353,7 @@ function showWidgets(surface, widgetId) {
     onChange(widgets) {
       edit(() => {
         target.widgets = widgets;
+        if (sidebar) renderSidebarPreview();
         if (target === currentPage()) {
           renderSlots();
           renderInspector();
@@ -664,6 +674,7 @@ function renderProfileSettings() {
     controls.push(row);
   }
   profileFields.replaceChildren(...controls);
+  renderSidebarPreview();
 }
 
 function pageSearchText(value) {

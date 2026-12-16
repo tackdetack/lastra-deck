@@ -4,7 +4,7 @@
   const { DEFAULT_CHOICES } = typeof module === 'object' ? require('./decisions') : window.LastraDecisions;
   const MAX_WIDGETS = 12;
   const BAR_GRID = Object.freeze({ cols: 6, rows: 1 });
-  const SIDEBAR_GRID = Object.freeze({ cols: 4, rows: 1 });
+  const SIDEBAR_GRID = Object.freeze({ cols: 4, rows: 2 });
   const SIDEBAR_WIDGET_TYPES = Object.freeze(['spotify', 'now-playing', 'next-event', 'weather', 'forecast',
     'world-clock', 'air-quality', 'system-metric', 'feed-list', 'json-value', 'audio-fader']);
   const VIEW_GRID = Object.freeze({ cols: 4, rows: 4 });

@@ -5,7 +5,7 @@
   const notice = document.getElementById('view-only-status');
   const controls = 'button, input, select, textarea, a[href], [role="button"], [contenteditable="true"]';
   const passive = [
-    '#dashboard-switch', '#home-page', '#previous', '#next', '#page-count',
+    '#dashboard-switch', '#home-page', '#world-monitor-open', '#world-refresh', '#previous', '#next', '#page-count',
     '#page-directory-open', '#page-directory-close', '#page-directory-home', '#page-directory-path button',
     '#quick-tools-open', '#quick-tools-close', '#quick-tools-desktop', '#pomodoro-break-close',
     '.tools-sections button', '.tools-pager button', '#tools-show-world', '#quick-tools-backlight', '#deck-backlight-close', '#deck-backlight-refresh',

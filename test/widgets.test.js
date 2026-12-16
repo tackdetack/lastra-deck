@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { normalizeWidgetInstances, BAR_GRID } = require('../src/main/widgets');
 const { validateProfile, toView } = require('../src/main/profile');
-const { cells, projectPage, remapKeys } = require('../src/shared/widget-layout');
+const { cells, projectPage, remapKeys, SIDEBAR_GRID, occupiedCells, findPosition } = require('../src/shared/widget-layout');
 const { decisionResult } = require('../src/shared/decisions');
 const { sharedSubscription, createMediaProvider } = require('../src/renderer/widget-providers');
 
@@ -390,4 +390,29 @@ test('right-side widgets replace telemetry per profile and preserve fixed sizes'
   assert.throws(() => validateProfile({ ...raw, sidebar: { mode: 'widgets', widgets: [
     { id: 'pad', type: 'trackpad', layout: { column: 0, row: 0, cols: 2, rows: 1 } },
   ] } }), /Unsupported right-side widget/);
+});
+
+test('right-side grid reserves eight cells and supports explicit row and column spans', () => {
+  const raw = { name: 'Touch', grid: { cols: 4, rows: 2 }, pages: [{ id: 'main', name: 'Main', keys: [] }] };
+  assert.deepEqual(SIDEBAR_GRID, { cols: 4, rows: 2 });
+  const cells = Array.from({ length: 8 }, (_, i) => ({
+    id: 'metric-' + i, type: 'system-metric',
+    layout: { column: i % 4, row: Math.floor(i / 4), cols: 1, rows: 1 },
+  }));
+  const model = validateProfile({ ...raw, sidebar: { mode: 'widgets', widgets: cells } });
+  assert.deepEqual(toView(model).sidebar.widgets.map(w => w.layout), cells.map(w => w.layout));
+  const occupied = occupiedCells(SIDEBAR_GRID, [], cells);
+  assert.equal(findPosition(SIDEBAR_GRID, occupied, { cols: 1, rows: 1 }), null);
+  const spans = [
+    { id: 'music', type: 'spotify', layout: { column: 0, row: 0, cols: 2, rows: 2 } },
+    { id: 'meeting', type: 'next-event', layout: { column: 2, row: 1, cols: 2, rows: 1 } },
+  ];
+  const expanded = validateProfile({ ...raw, sidebar: { mode: 'widgets', widgets: spans } });
+  assert.deepEqual(toView(expanded).sidebar.widgets.map(w => w.layout), spans.map(w => w.layout));
+  assert.throws(() => validateProfile({ ...raw, sidebar: { mode: 'widgets', widgets: [
+    { ...spans[0], layout: { column: 0, row: 1, cols: 2, rows: 2 } },
+  ] } }), /outside the grid/);
+  assert.throws(() => validateProfile({ ...raw, sidebar: { mode: 'widgets', widgets: [
+    spans[0], { ...spans[1], layout: { column: 1, row: 1, cols: 2, rows: 1 } },
+  ] } }), /overlap/);
 });

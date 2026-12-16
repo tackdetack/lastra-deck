@@ -315,7 +315,7 @@
       const metadata = catalog[type];
       const grid = context.grid;
       const taken = occupiedCells(grid, context.keys, context.widgets.filter((entry) => entry.id !== id));
-      const preferred = widget.size ?? metadata.size;
+      const preferred = widget.size ?? context.defaultSize ?? metadata.size;
       const size = { cols: Math.min(grid.cols, preferred.cols), rows: Math.min(grid.rows, preferred.rows) };
       const free = () => findPosition(grid, taken, size) ?? findPosition(grid, taken, { cols: 1, rows: 1 })
         ?? { column: 0, row: 0, ...size };
@@ -330,7 +330,7 @@
       let sensor;
       const updateSample = () => {
         const card = sampleCard(type, settings, context.compact, sensor);
-        if (type === 'spotify') {
+        if (context.defaultSize || type === 'spotify') {
           const { cols, rows } = readLayout();
           card.style.width = Math.min(330, Math.max(105, cols * 112)) + 'px';
           card.style.height = Math.min(330, Math.max(88, rows * (context.compact ? 88 : 140))) + 'px';
@@ -475,7 +475,7 @@
         }
       }
       form.addEventListener('input', () => { if (!apply.disabled) status.textContent = ''; });
-      if (type === 'spotify') placement.addEventListener('input', () => {
+      if (context.defaultSize || type === 'spotify') placement.addEventListener('input', () => {
         if (inputs.cols.validity.valid && inputs.rows.validity.valid) updateSample();
       });
       form.addEventListener('submit', (event) => {

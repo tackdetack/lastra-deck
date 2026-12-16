@@ -575,7 +575,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--app); outli
   min-width: 0;
 }
 
-/* The four global toolbar buttons sit at the top right of the stage. Reserve
+/* The global toolbar buttons sit at the top right of the stage. Reserve
  * the same space here so the clock and date can share their row. */
 .clock-display {
   display: flex;
@@ -868,7 +868,15 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--app); outli
 
 #panel > #status { grid-area: 2 / 1; }
 #panel > :is(#telemetry, #sidebar-widgets) { grid-area: 3 / 1; }
-#sidebar-widgets { --widget-cols: 4; grid-template-rows: minmax(0, 1fr); gap: 8px; min-height: 0; min-width: 0; }
+/* Keep both rows reserved, even if there is only one widget. A tile occupies
+ * only the row and column spans selected in the editor. */
+#sidebar-widgets {
+  --widget-cols: 4;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-height: 0;
+  min-width: 0;
+}
 #panel > :is(#telemetry, #sidebar-widgets)[hidden] { display: none; }
 #panel > #mixer { grid-area: 4 / 1; }
 

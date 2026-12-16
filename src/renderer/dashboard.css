@@ -6,6 +6,10 @@
   --view-header-gap: 20px;
 }
 
+#stage[data-world-monitor-nav] {
+  --dashboard-controls-width: calc(var(--dashboard-control-size) * 5 + var(--dashboard-control-gap) * 4);
+}
+
 #dashboard-panel {
   grid-area: 1 / 1 / -2 / -1;
   display: grid;
@@ -68,7 +72,7 @@
   white-space: nowrap;
 }
 
-#dashboard-switch, #home-page, #quick-tools-close {
+#dashboard-switch, #home-page, #world-monitor-open, #quick-tools-close {
   position: absolute;
   z-index: 1;
   top: var(--pad);
@@ -76,6 +80,8 @@
 }
 
 #home-page { right: calc(var(--pad) + (var(--dashboard-control-size) + var(--dashboard-control-gap)) * 3); }
+#world-monitor-open { right: calc(var(--pad) + (var(--dashboard-control-size) + var(--dashboard-control-gap)) * 4); }
+#world-monitor-open[aria-pressed='true'] { border-color: var(--app); color: var(--app); background: var(--pressed-surface); }
 
 #dashboard-switch .dashboard-icon { display: none; }
 #dashboard-switch[data-next='keys'] .dashboard-switch-keys,
