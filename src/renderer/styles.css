@@ -560,76 +560,88 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--app); outli
   display: grid;
   min-height: 0;
   min-width: 0;
+  container: sidebar / inline-size;
 }
 
 #panel:not(.app-mixer-open, .microphone-mixer-open) {
-  grid-template-rows: minmax(0, 3fr) auto minmax(0, 2fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
 }
 
 #panel > .clock {
   grid-area: 1 / 1;
   display: grid;
-  grid-template: 44px minmax(0, 1fr) / minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  min-width: 0;
 }
 
+/* The four global toolbar buttons sit at the top right of the stage. Reserve
+ * the same space here so the clock and date can share their row. */
 .clock-display {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 22px;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: var(--dashboard-control-size);
+  margin-inline-end: calc(var(--dashboard-controls-width) + var(--dashboard-control-gap));
+  container-type: inline-size;
 }
 
-#panel:not(.app-mixer-open, .microphone-mixer-open) .clock-display { container-type: size; }
-
 #time {
-  --clock-size: 280px;
-  --clock-width-limit: 32cqw;
   font-family: 'Barlow Condensed', sans-serif;
   font-weight: 300;
-  font-size: calc(var(--clock-size) * var(--text-scale));
-  line-height: 0.84;
+  font-size: min(calc(62px * var(--text-scale)), 12cqw);
+  line-height: 1;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-#time:has(.clock-period) { --clock-size: 236px; --clock-width-limit: 27cqw; }
-#panel:not(.app-mixer-open, .microphone-mixer-open) #time {
-  font-size: min(calc(var(--clock-size) * var(--text-scale)), 109cqh, var(--clock-width-limit));
-}
 .clock-period { font-size: .32em; font-weight: 400; letter-spacing: 0; }
 .clock-seconds { color: var(--muted-text); font-size: .27em; letter-spacing: 0; }
+#time .clock-period { font-size: .52em; }
+#time .clock-seconds { font-size: .4em; }
 
 .when {
   display: grid;
-  justify-items: end;
+  justify-items: start;
   min-width: 0;
-  padding-block: calc(var(--dashboard-control-size, 76px) + 8px) 7px;
-  font-size: calc(42px * var(--text-scale));
-  line-height: 1.15;
-  text-align: end;
+  font-size: min(calc(26px * var(--text-scale)), 5.5cqw);
+  line-height: 1.1;
   overflow-wrap: anywhere;
   color: var(--muted-text);
 }
 
 .when #weekday { color: var(--text); font-weight: 500; }
-#panel:not(.app-mixer-open, .microphone-mixer-open) .when { padding-block-start: 0; margin-block-end: 6px; }
+
+/* On very narrow tablet layouts, place the compact clock just under the
+ * toolbar instead of squeezing it into unreadably small text. */
+@container sidebar (max-width: 570px) {
+  .clock-display {
+    margin-inline-end: 0;
+    margin-block-start: calc(var(--dashboard-control-size) + var(--dashboard-control-gap));
+    min-height: 52px;
+  }
+}
 
 #status {
-  margin-top: 14px;
-  min-height: 30px;
-  font-size: calc(24px * var(--text-scale));
-  line-height: 30px;
+  margin-top: 4px;
+  min-height: 24px;
+  font-size: calc(21px * var(--text-scale));
+  line-height: 1.2;
   color: var(--muted-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+#status:empty { display: none; }
+
 #home-notification {
   align-self: start;
   justify-self: start;
-  max-inline-size: calc(100% - var(--dashboard-controls-width) - var(--dashboard-control-gap));
+  max-inline-size: 100%;
+  margin-block-start: 4px;
   padding: 5px 12px;
   border: 1px solid var(--control-border);
   border-radius: 10px;
@@ -642,7 +654,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--app); outli
   text-overflow: ellipsis;
 }
 
-#home-notification:empty { border-color: transparent; background: transparent; }
+#home-notification:empty { display: none; }
 #home-notification.err {
   border-color: var(--error-border);
   background: var(--error-surface);
@@ -752,14 +764,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--app); outli
 
 #mixer {
   --mixer-row-height: 64px;
-  --mixer-row-gap: 10px;
-  --push-to-talk-size: calc(2 * var(--mixer-row-height) + var(--mixer-row-gap));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--push-to-talk-size);
-  grid-template-rows: repeat(2, var(--mixer-row-height));
-  gap: var(--mixer-row-gap) 18px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--mixer-row-height);
   border-top: 1px solid var(--border);
-  padding-top: 17px;
+  margin-top: 10px;
+  padding-top: 10px;
 }
 
 .audio-channel {
@@ -862,29 +872,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--app); outli
 #panel > :is(#telemetry, #sidebar-widgets)[hidden] { display: none; }
 #panel > #mixer { grid-area: 4 / 1; }
 
-#push-to-talk {
-  --dashboard-control-size: var(--push-to-talk-size);
-  grid-area: 1 / 2 / span 2 / 3;
-  place-content: center;
-  gap: 6px;
-  padding: 0 6px;
-  font: 600 calc(21px * var(--text-scale)) 'Barlow Semi Condensed', 'Segoe UI', sans-serif;
-  line-height: 1.05;
-  touch-action: none;
-  color: var(--err);
-  border-color: var(--error-border);
-}
-
-#push-to-talk .dashboard-icon { width: 46px; height: 46px; }
-#push-to-talk:disabled { opacity: .65; }
-
-#push-to-talk:is([data-phase='opening'], [data-phase='talking'], [data-phase='fault']) {
-  border-color: var(--err);
-  background: var(--error-surface);
-}
-
-#push-to-talk[data-phase='fault'] { opacity: 1; }
-
 #panel:is(.app-mixer-open, .microphone-mixer-open) { grid-template-rows: auto minmax(0, 1fr); }
 #panel:is(.app-mixer-open, .microphone-mixer-open) > :is(#status, #telemetry, #sidebar-widgets, #mixer) { display: none; }
 
@@ -973,11 +960,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--app); outli
 #stage[data-tablet].portrait { grid-template-rows: minmax(520px, 30%) minmax(0, 1fr) auto; }
 #stage[data-tablet] #page-nav { column-gap: 8px; }
 #stage[data-tablet] #page-nav button { min-block-size: 64px; }
-.portrait #panel > .clock { padding-block-start: calc(var(--dashboard-control-size, 76px) + 12px); }
-.portrait #home-notification { max-inline-size: 100%; }
-.portrait #time { --clock-size: 218px; }
-.portrait #time:has(.clock-period) { --clock-size: 188px; }
-.portrait #panel .when { padding-block-start: 0; font-size: calc(36px * var(--text-scale)); }
 .portrait .telemetry-reading dd { --telemetry-value-size: 94px; }
 .portrait .telemetry-reading[data-state='unavailable'] dd { --telemetry-value-size: 60px; }
 .portrait #deck { grid-row: 2; margin-block-start: 26px; }
