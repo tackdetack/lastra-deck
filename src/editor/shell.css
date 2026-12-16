@@ -273,3 +273,18 @@
 @media (max-width: 735px) {
   #workspace { grid-template: auto auto auto / minmax(0, 1fr); }
 }
+
+/* Command center and structured custom source editor */
+.command-template-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; }
+.command-template { display: grid; gap: 6px; padding: 14px; min-height: 92px; text-align: left; align-content: start; background: var(--panel-surface); }
+.command-template strong { font-size: 1rem; color: var(--ink); }
+.command-template span { font-size: .84rem; font-weight: 400; line-height: 1.35; }
+.command-template:hover { border-color: var(--accent); background: var(--surface); }
+.command-quick-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 8px; margin-block: 6px; }
+.command-quick-links button { min-height: 38px; text-align: left; }
+.source-editor-list { display: grid; gap: 12px; }
+.source-editor-row { min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; padding: 14px; border: 1px solid var(--editor-border); border-radius: 12px; }
+.source-editor-row legend { color: var(--ink); font-weight: 600; padding-inline: 6px; }
+.source-editor-row .field:has(input[type="url"]) { grid-column: 1 / -1; }
+.source-editor-row [hidden] { display: none !important; }
+.source-editor-row button { justify-self: start; align-self: end; }

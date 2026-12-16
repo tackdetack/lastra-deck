@@ -519,8 +519,14 @@
       if (!compose) updateSample();
       if (['feed-list', 'json-value','media-frame','camera-snapshot'].includes(type)) {
         fields.push(button(t('Edit widget sources'), async () => {
-          try { await window.lastraEditor.editWidgetSources(); }
-          catch { status.textContent = t('Could not open widget sources.'); }
+          try {
+            if (['feed-list', 'json-value'].includes(type) && window.LastraSettingsNavigation) {
+              status.closest('dialog')?.close();
+              window.LastraSettingsNavigation.show('widget-source-settings');
+            } else {
+              await window.lastraEditor.editWidgetSources();
+            }
+          } catch { status.textContent = t('Could not open widget sources.'); }
         }, { className: 'quiet' }));
       }
       form.append(...(compose ? [compose.root] : fields), visibility.root, stackControls, placement, status, footer);

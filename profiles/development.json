@@ -1,0 +1,153 @@
+{
+  "version": 2,
+  "name": "Development",
+  "locale": "en-US",
+  "grid": {
+    "cols": 8,
+    "rows": 3
+  },
+  "pages": [
+    {
+      "id": "home",
+      "name": "Development",
+      "apps": [],
+      "grid": {
+        "cols": 8,
+        "rows": 3
+      },
+      "fixedGrid": true,
+      "keys": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "github",
+          "label": "GitHub",
+          "icon": "git-pull-request",
+          "action": {
+            "type": "open",
+            "target": "https://github.com/"
+          },
+          "category": "app"
+        },
+        {
+          "id": "cloudflare",
+          "label": "Cloudflare",
+          "icon": "cloud",
+          "action": {
+            "type": "open",
+            "target": "https://dash.cloudflare.com/"
+          },
+          "category": "app"
+        },
+        {
+          "id": "azure",
+          "label": "Azure",
+          "icon": "cloud",
+          "action": {
+            "type": "open",
+            "target": "https://portal.azure.com/"
+          },
+          "category": "app"
+        },
+        {
+          "id": "aws",
+          "label": "AWS",
+          "icon": "cloud",
+          "action": {
+            "type": "open",
+            "target": "https://console.aws.amazon.com/"
+          },
+          "category": "app"
+        },
+        {
+          "id": "terminal",
+          "label": "Terminal",
+          "icon": "square-terminal",
+          "action": {
+            "type": "launch",
+            "target": "wt.exe"
+          },
+          "category": "app"
+        },
+        {
+          "id": "explorer",
+          "label": "File Explorer",
+          "icon": "folder",
+          "action": {
+            "type": "launch",
+            "target": "explorer.exe"
+          },
+          "category": "app"
+        }
+      ],
+      "widgets": [
+        {
+          "id": "status",
+          "type": "json-value",
+          "settings": {
+            "slot": 1
+          },
+          "layout": {
+            "column": 0,
+            "row": 0,
+            "cols": 2,
+            "rows": 2
+          }
+        },
+        {
+          "id": "deploy",
+          "type": "json-value",
+          "settings": {
+            "slot": 2
+          },
+          "layout": {
+            "column": 2,
+            "row": 0,
+            "cols": 2,
+            "rows": 2
+          }
+        },
+        {
+          "id": "updates",
+          "type": "feed-list",
+          "settings": {
+            "slot": 3
+          },
+          "layout": {
+            "column": 4,
+            "row": 0,
+            "cols": 2,
+            "rows": 2
+          }
+        },
+        {
+          "id": "clock",
+          "type": "world-clock",
+          "settings": {
+            "format": "12"
+          },
+          "layout": {
+            "column": 6,
+            "row": 0,
+            "cols": 2,
+            "rows": 2
+          }
+        }
+      ]
+    }
+  ]
+}

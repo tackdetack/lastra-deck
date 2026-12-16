@@ -1,7 +1,10 @@
 // @ts-check
 'use strict';
 
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const { writeAtomic } = require('./write-atomic');
 const { readResponseText } = require('./response-text');
 const sax = require('sax');
 const { readMonitorConfig, openMonitorConfig } = require('./monitoring-config');
@@ -98,6 +101,40 @@ class WidgetSources {
     this.cache=new Map();
   }
 
+  configuration() {
+    let raw, text;
+    try {
+      const stat = fs.lstatSync(this.file);
+      if (!stat.isFile() || stat.nlink !== 1 || stat.size > 64 * 1024) throw Error('Choose a regular widget sources file up to 64 KB.');
+      text = fs.readFileSync(this.file, 'utf8');
+      raw = JSON.parse(text.replace(/^\uFEFF/, ''));
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw Error('Could not read widget sources. Open the advanced file to repair it.');
+      raw = { version: 1, sources: [] };
+      text = '';
+    }
+    if (raw?.version !== 1) throw Error('Invalid widget sources version.');
+    return { raw, sources: normalizeSources({ version: 1, sources: raw.sources ?? [] }),
+      revision: createHash('sha256').update(text).digest('hex') };
+  }
+
+  settings() {
+    const { sources, revision } = this.configuration();
+    return { sources, revision };
+  }
+
+  setSources(request) {
+    const current = this.configuration();
+    if (request?.revision !== current.revision) throw Error('Widget sources changed on disk. Reload before saving.');
+    const sources = normalizeSources({ version: 1, sources: request.sources });
+    const text = JSON.stringify({ ...current.raw, sources }, null, 2) + '\n';
+    if (Buffer.byteLength(text) > 64 * 1024) throw Error('Widget sources exceed 64 KB.');
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    writeAtomic(this.file, text);
+    this.cache.clear();
+    return this.settings();
+  }
+
   configure() { return openMonitorConfig(this.file,'Widget sources','sources',this.openFile); }
 
   source(kind,slot) {
@@ -109,7 +146,7 @@ class WidgetSources {
       return {kind,slot:0,label:place || 'Air quality',url:url.href};
     }
     if (!Number.isInteger(slot) || slot < 1 || slot > 12 || !['json','rss'].includes(kind)) return null;
-    return readMonitorConfig(this.file,'Widget sources',normalizeSources).find(s=>s.slot===slot && s.kind===kind);
+    return readMonitorConfig(this.file,'Widget sources',data => normalizeSources({ ...data, sources: data.sources ?? [] })).find(s=>s.slot===slot && s.kind===kind);
   }
 
   // Parsed data stays in main. Only mapped fields can cross the widget bridge.

@@ -1,0 +1,126 @@
+{
+  "version": 2,
+  "name": "Music",
+  "locale": "en-US",
+  "grid": {
+    "cols": 8,
+    "rows": 3
+  },
+  "pages": [
+    {
+      "id": "home",
+      "name": "Music",
+      "apps": [],
+      "grid": {
+        "cols": 8,
+        "rows": 3
+      },
+      "fixedGrid": true,
+      "keys": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "prev",
+          "label": "Previous track",
+          "icon": "skip-back",
+          "action": {
+            "type": "media",
+            "key": "prev"
+          },
+          "category": "media"
+        },
+        {
+          "id": "play",
+          "label": "Spotify play / pause",
+          "icon": "play",
+          "action": {
+            "type": "spotify-playback"
+          },
+          "category": "media"
+        },
+        {
+          "id": "next",
+          "label": "Next track",
+          "icon": "skip-forward",
+          "action": {
+            "type": "media",
+            "key": "next"
+          },
+          "category": "media"
+        },
+        {
+          "id": "mute",
+          "label": "System mute",
+          "icon": "volume-x",
+          "action": {
+            "type": "audio",
+            "device": "output"
+          },
+          "category": "media"
+        },
+        {
+          "id": "spotify",
+          "label": "Spotify",
+          "icon": "music",
+          "action": {
+            "type": "open",
+            "target": "spotify:"
+          },
+          "category": "app"
+        },
+        {
+          "id": "sound",
+          "label": "Sound settings",
+          "icon": "sliders-horizontal",
+          "action": {
+            "type": "open",
+            "target": "ms-settings:sound"
+          },
+          "category": "app"
+        }
+      ],
+      "widgets": [
+        {
+          "id": "spotify",
+          "type": "spotify",
+          "settings": {
+            "appearance": "expanded"
+          },
+          "layout": {
+            "column": 0,
+            "row": 0,
+            "cols": 5,
+            "rows": 2
+          }
+        },
+        {
+          "id": "speakers",
+          "type": "audio-fader",
+          "settings": {
+            "device": "output"
+          },
+          "layout": {
+            "column": 5,
+            "row": 0,
+            "cols": 3,
+            "rows": 2
+          }
+        }
+      ]
+    }
+  ]
+}

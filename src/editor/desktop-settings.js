@@ -64,7 +64,11 @@
   const options = {
     'overview-settings': [
       ['Show on the deck', 'overview-show-heading', 'switch view panel pet habitat dashboard mostra vista pannello animale ambiente'],
-      ['Activity profile', 'overview-activity-heading', 'main work meeting gaming streaming profilo attività'],
+      ['Activity profile', 'overview-activity-heading', 'main work meeting gaming streaming focus markets music personal development presentation'],
+      ['Manage your command center', 'command-settings-heading', 'configuration integrations outlook github home assistant settings'],
+    ],
+    'command-dashboard-settings': [
+      ['Build a dashboard', 'command-builder-heading', 'custom widgets grid template editable page stock news scores spotify API dashboard'],
     ],
     'general-settings': [
       ['Startup', 'startup-heading', 'windows login autostart avvio automatico accesso'],
@@ -123,7 +127,11 @@
       ['Weather', 'feeds-weather-heading', 'openweather open meteo city location città posizione'],
       ['Quotes', 'feeds-quotes-heading', 'yahoo finnhub stooq stocks market azioni quotazioni borsa'],
       ['Currencies', 'feeds-currency-heading', 'forex eur usd rates valute cambi'],
+    ],
+    'widget-source-settings': [['Custom data sources', 'widget-source-heading', 'JSON REST API RSS HTTP custom endpoint feed status widget source slots']],
+    'world-monitor-settings-panel': [
       ['World Monitor', 'world-monitor-settings-heading', 'world monitor dashboards stocks scores news tv'],
+      ['Market price alerts', 'world-monitor-alerts-heading', 'stock notification thresholds market alert inbox'],
       ['Sports scores', 'world-monitor-scores-heading', 'league nfl nba mlb nhl favorite teams scores'],
       ['News feeds', 'world-monitor-news-heading', 'rss atom headlines news'],
       ['Live video', 'world-monitor-video-heading', 'bloomberg youtube tv livestream'],
@@ -554,6 +562,10 @@
     },
     showTab,
   });
+  for (const button of document.querySelectorAll('[data-command-settings]')) {
+    button.addEventListener('click', () => window.LastraSettingsNavigation.show(button.dataset.commandSettings, button.dataset.commandTarget));
+  }
+  byId('command-connections').addEventListener('click', () => byId('integration-setup-open').click());
   updateVisibility();
   showTab('settings');
 }

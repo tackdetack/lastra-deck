@@ -138,3 +138,18 @@ test('subscriptions share timers, release on last hide and discard late replies'
   assert.deepEqual(readings, [1, 1]);
   assert.equal(timers.size, 0);
 });
+
+test('graphical source editing preserves media slots, validates and refuses stale overwrites', t => {
+  const { host } = fixture(t, async () => { throw Error('not fetched during setup'); });
+  const original = host.settings();
+  assert.deepEqual(original.sources, []);
+  const raw = { version: 1, sources: [], frames: [{ slot: 1, file: 'existing.png' }], cameras: [] };
+  fs.writeFileSync(host.file, JSON.stringify(raw));
+  assert.throws(() => host.setSources({ revision: original.revision, sources: [json] }), /changed on disk/);
+  const saved = host.setSources({ revision: host.settings().revision, sources: [json,rss] });
+  assert.equal(saved.sources.length, 2);
+  assert.deepEqual(JSON.parse(fs.readFileSync(host.file, 'utf8')).frames, raw.frames);
+  const bytes = fs.readFileSync(host.file, 'utf8');
+  assert.throws(() => host.setSources({ revision: saved.revision, sources: [json,json] }), /Check source/);
+  assert.equal(fs.readFileSync(host.file, 'utf8'), bytes);
+});

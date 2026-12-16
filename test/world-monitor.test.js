@@ -125,3 +125,38 @@ test('stock sorting supports all 24 entries, names and tickers, and stable perfo
   assert.deepEqual(data.symbols, symbols);
   assert.equal(data.rows[0].symbol, 'Z');
 });
+
+test('channel presets are validated, can only select configured indexes and retain the saved default', async t => {
+  const file = path.join(tempDir(t), 'world.json');
+  const world = new WorldMonitor(file);
+  const settings = world.set({ video: { source: 'bloomberg', channels: [{ name: 'News channel', url: 'https://youtu.be/aBcDeFgH123' }] } });
+  assert.equal(settings.video.channels.length, 1);
+  assert.equal(world.chooseVideo(99), false);
+  assert.equal(world.chooseVideo(1), true);
+  assert.equal(world.videoSummary().name, 'News channel');
+  assert.match((await world.videoEntry()).url, /aBcDeFgH123/);
+  assert.equal(new WorldMonitor(file).videoSummary().name, 'Bloomberg Television');
+  assert.throws(() => world.set({ video: { source: 'bloomberg', channels: [{ name: 'Invalid', url: 'https://example.org' }] } }));
+});
+
+test('market threshold rules report fresh received quotes once, recover and retire without fetching', t => {
+  const { MarketAlerts, normalizeMarketAlerts } = require('../src/main/market-alerts');
+  const { AlertInbox } = require('../src/main/alert-inbox');
+  let now = 1000000;
+  const inbox = new AlertInbox(path.join(tempDir(t), 'alerts.json'), { now: () => now });
+  const monitor = new MarketAlerts(inbox, { now: () => now });
+  const rules = normalizeMarketAlerts([{ symbol: 'aapl', direction: 'above', price: 100 }]);
+  const snapshot = (price, at = now) => ({ quotes: { symbols: ['AAPL'], rows: [{ symbol: 'AAPL', price, currency: 'USD' }] }, updatedAt: { quotes: at } });
+  monitor.observe(rules, snapshot(120, now - 180000));
+  assert.equal(inbox.snapshot().entries.length, 0);
+  monitor.observe(rules, snapshot(110));
+  assert.equal(inbox.snapshot().entries[0].status, 'active');
+  monitor.observe(rules, snapshot(90));
+  assert.equal(inbox.snapshot().entries[0].status, 'active');
+  now += 60000;
+  monitor.observe(rules, snapshot(90));
+  assert.equal(inbox.snapshot().entries[0].status, 'recovered');
+  monitor.observe([], snapshot(110));
+  assert.equal(inbox.snapshot().entries[0].status, 'retired');
+  assert.throws(() => normalizeMarketAlerts([{ symbol: 'BAD', direction: 'above', price: -1 }]));
+});

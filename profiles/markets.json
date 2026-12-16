@@ -1,0 +1,116 @@
+{
+  "version": 2,
+  "name": "Markets",
+  "locale": "en-US",
+  "grid": {
+    "cols": 8,
+    "rows": 3
+  },
+  "pages": [
+    {
+      "id": "home",
+      "name": "Markets",
+      "apps": [],
+      "grid": {
+        "cols": 8,
+        "rows": 3
+      },
+      "fixedGrid": true,
+      "keys": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "finance",
+          "label": "Market overview",
+          "icon": "chart-line",
+          "action": {
+            "type": "open",
+            "target": "https://finance.yahoo.com/"
+          },
+          "category": "app"
+        },
+        {
+          "id": "bloomberg",
+          "label": "Bloomberg TV",
+          "icon": "tv",
+          "action": {
+            "type": "open",
+            "target": "https://www.bloomberg.com/live"
+          },
+          "category": "app"
+        },
+        {
+          "id": "scores",
+          "label": "Sports",
+          "icon": "trophy",
+          "action": {
+            "type": "open",
+            "target": "https://www.espn.com/"
+          },
+          "category": "app"
+        },
+        {
+          "id": "news",
+          "label": "News",
+          "icon": "newspaper",
+          "action": {
+            "type": "open",
+            "target": "https://www.bbc.com/news"
+          },
+          "category": "app"
+        }
+      ],
+      "widgets": [
+        {
+          "id": "stocks",
+          "type": "market-watch",
+          "settings": {
+            "count": 24
+          },
+          "layout": {
+            "column": 0,
+            "row": 0,
+            "cols": 4,
+            "rows": 2
+          }
+        },
+        {
+          "id": "scores",
+          "type": "sports-scores",
+          "settings": {},
+          "layout": {
+            "column": 4,
+            "row": 0,
+            "cols": 2,
+            "rows": 2
+          }
+        },
+        {
+          "id": "news",
+          "type": "world-news",
+          "settings": {},
+          "layout": {
+            "column": 6,
+            "row": 0,
+            "cols": 2,
+            "rows": 2
+          }
+        }
+      ]
+    }
+  ]
+}

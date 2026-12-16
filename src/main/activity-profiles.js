@@ -5,7 +5,7 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { ProfileStore } = require('./profile');
 
-const ACTIVITIES = Object.freeze({ main: 'Main', work: 'Work', meeting: 'Meeting', gaming: 'Gaming', streaming: 'Streaming' });
+const ACTIVITIES = Object.freeze({ main: 'Main', work: 'Work', meeting: 'Meeting', gaming: 'Gaming', streaming: 'Streaming', focus: 'Focus', markets: 'Markets', music: 'Music', development: 'Development', presentation: 'Presentation', personal: 'Personal' });
 
 function knownActivity(id) {
   return typeof id === 'string' && Object.hasOwn(ACTIVITIES, id);

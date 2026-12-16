@@ -6,6 +6,7 @@
   const panel = document.getElementById('world-monitor-panel');
   const byId = id => document.getElementById(id);
   const status = byId('world-status'), play = byId('world-video-play'), browser = byId('world-video-browser');
+  const channelControl = byId('world-video-channel');
   const viewport = byId('world-video-viewport'), videoStatus = byId('world-video-status');
   let timer = null, busy = false, active = false, starting = false, attempted = false, generation = 0;
   let latest = null;
@@ -100,13 +101,32 @@
     if (data.boards.stocks) stocks(data.stocks);
     if (data.boards.scores) scores(data.scores);
     if (data.boards.news) news(data.news);
-    byId('world-video-name').textContent = data.video.name;
+    showChannels(data.video);
     if (!data.boards.video) stopVideo();
     if (videoVisible() && data.video.autoplay && !attempted) {
       attempted = true;
       setTimeout(() => { if (videoVisible()) void startVideo(); }, 300);
     }
   }
+  function showChannels(video) {
+    channelControl.replaceChildren(...(video.channels ?? [video.name]).map((name, index) => new Option(name, String(index))));
+    channelControl.value = String(video.selected ?? 0);
+  }
+  channelControl.addEventListener('change', async () => {
+    if (!latest?.boards.video || !videoVisible()) return;
+    const wasPlaying = active || starting;
+    const selected = Number(channelControl.value);
+    stopVideo();
+    channelControl.disabled = true;
+    try {
+      const result = await api.worldVideo('select', selected);
+      if (!result?.channels) throw Error('Channel unavailable');
+      latest.video = result;
+      showChannels(result);
+      if (wasPlaying) await startVideo();
+    } catch (error) { videoStatus.textContent = error.message; showChannels(latest.video); }
+    finally { channelControl.disabled = byId('stage').hasAttribute('data-view-only'); }
+  });
   async function refresh() {
     if (busy || !visible()) return;
     busy = true;
@@ -146,7 +166,7 @@
     void api.worldVideo('stop').catch(() => {});
   }
   function updateVisibility() {
-    play.disabled = browser.disabled = byId('stage').hasAttribute('data-view-only');
+    play.disabled = browser.disabled = channelControl.disabled = byId('stage').hasAttribute('data-view-only');
     if (!visible()) {
       clearInterval(timer); timer = null; attempted = false; stopVideo();
     } else if (timer === null) {

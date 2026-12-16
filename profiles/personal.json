@@ -1,0 +1,136 @@
+{
+  "version": 2,
+  "name": "Personal",
+  "locale": "en-US",
+  "grid": {
+    "cols": 8,
+    "rows": 3
+  },
+  "pages": [
+    {
+      "id": "home",
+      "name": "Personal",
+      "apps": [],
+      "grid": {
+        "cols": 8,
+        "rows": 3
+      },
+      "fixedGrid": true,
+      "keys": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "screenshot",
+          "label": "Screenshot",
+          "icon": "camera",
+          "action": {
+            "type": "hotkey",
+            "keys": "win+shift+s"
+          },
+          "category": "system"
+        },
+        {
+          "id": "task-view",
+          "label": "Task view",
+          "icon": "layout-grid",
+          "action": {
+            "type": "hotkey",
+            "keys": "win+tab"
+          },
+          "category": "system"
+        },
+        {
+          "id": "clipboard",
+          "label": "Clipboard history",
+          "icon": "clipboard",
+          "action": {
+            "type": "hotkey",
+            "keys": "win+v"
+          },
+          "category": "system"
+        },
+        {
+          "id": "calc",
+          "label": "Calculator",
+          "icon": "calculator",
+          "action": {
+            "type": "launch",
+            "target": "calc.exe"
+          },
+          "category": "app"
+        },
+        {
+          "id": "whatsapp",
+          "label": "WhatsApp",
+          "icon": "message-circle",
+          "action": {
+            "type": "open",
+            "target": "whatsapp:"
+          },
+          "category": "app"
+        },
+        {
+          "id": "mail",
+          "label": "Outlook",
+          "icon": "mail",
+          "action": {
+            "type": "open",
+            "target": "https://outlook.office.com/mail/"
+          },
+          "category": "app"
+        }
+      ],
+      "widgets": [
+        {
+          "id": "weather",
+          "type": "forecast",
+          "settings": {},
+          "layout": {
+            "column": 0,
+            "row": 0,
+            "cols": 2,
+            "rows": 2
+          }
+        },
+        {
+          "id": "spotify",
+          "type": "spotify",
+          "settings": {},
+          "layout": {
+            "column": 2,
+            "row": 0,
+            "cols": 4,
+            "rows": 2
+          }
+        },
+        {
+          "id": "clock",
+          "type": "world-clock",
+          "settings": {
+            "format": "12"
+          },
+          "layout": {
+            "column": 6,
+            "row": 0,
+            "cols": 2,
+            "rows": 2
+          }
+        }
+      ]
+    }
+  ]
+}

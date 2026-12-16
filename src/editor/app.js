@@ -757,6 +757,31 @@ function insertPage(source, { linkAvailable = false } = {}) {
   });
 }
 
+const commandTemplates = document.getElementById('command-dashboard-templates');
+for (const template of window.LastraCommandDashboards.catalog) {
+  const item = document.createElement('button');
+  item.type = 'button';
+  item.className = 'command-template';
+  item.append(node('strong', '', template.name), node('span', 'muted', template.description));
+  item.addEventListener('click', () => {
+    const report = document.getElementById('command-dashboard-status');
+    if (!draft || busy || draft.pages.length >= 16) {
+      report.textContent = 'Load a profile with room for another page (16 pages maximum).';
+      return;
+    }
+    editHistory.endGroup();
+    const page = window.LastraCommandDashboards.createDashboard(template.id, crypto.randomUUID());
+    if (addTemplatePages(draft, { pages: [page] })) {
+      pageSearch.value = '';
+      renderTabs();
+      report.textContent = 'Dashboard added. Review the layout and save your profile.';
+      window.LastraSettingsNavigation.showTab('profile');
+      notice('Dashboard added. Review and save your profile.');
+    }
+  });
+  commandTemplates.append(item);
+}
+
 function addTemplatePages(owner, { pages }) {
   if (owner !== draft || busy) return false;
   edit(() => {

@@ -27,7 +27,7 @@ test('setup observations and permissions retain only known types and availabilit
   const raw = await setup.read();
   const rows = byId(raw);
   assert.equal(raw.version, 1);
-  assert.equal(raw.providers.length, 7);
+  assert.equal(raw.providers.length, 9);
   assert.equal(rows.obs.state, 'ready');
   assert.equal(rows.obs.permissions[0].state, 'granted');
   assert.equal(rows.obs.controls.find(({ name }) => name.includes('Studio preview')).state, 'limited');

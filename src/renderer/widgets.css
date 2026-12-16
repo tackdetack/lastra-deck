@@ -521,3 +521,8 @@ button.widget-info-row:active { background: var(--panel-surface); }
   .widget-next-event .event-timing { display: none; }
   .widget-next-event .event-join { min-height: 27px; }
 }
+
+.widget-market-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+.widget-market-change[data-direction="up"] { color: #5fc988; }
+.widget-market-change[data-direction="down"] { color: #fa8484; }
+.widget-info-list { touch-action: pan-y; overscroll-behavior: contain; }

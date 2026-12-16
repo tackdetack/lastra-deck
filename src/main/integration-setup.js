@@ -3,6 +3,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { openMonitorConfig } = require('./monitoring-config');
 
 const RECENT_OBSERVATION_MS = 15_000;
 const asList = (value) => Array.isArray(value) ? value : [];
@@ -111,6 +112,23 @@ const PROVIDERS = [
     },
   },
   {
+    id: 'github', name: 'GitHub checks', group: 'Development',
+    hint: 'Configure up to four public repositories, then open GitHub checks in Apps for workflows, pull requests and issues. Private repositories are not supported by this connector.',
+    observe(raw) {
+      return summarize(raw?.configured ? 'configured' : raw ? 'setup' : 'unknown',
+        [control('Public repositories', raw?.configured ? 'configured' : 'setup')]);
+    },
+  },
+  {
+    id: 'home-assistant', name: 'Home Assistant', group: 'Devices',
+    hint: 'Configure your local Home Assistant origin and entities, then set LASTRA_HA_TOKEN locally and restart Lastra. Tokens are never returned in the setup inspector.',
+    observe(raw) {
+      return summarize(raw?.configured && raw.token ? 'configured' : raw ? 'setup' : 'unknown',
+        [control('Configured entities', raw?.configured ? 'configured' : 'setup')],
+        [permission('Local access token', raw ? raw.token ? 'granted' : 'required' : 'unknown')]);
+    },
+  },
+  {
     id: 'audio', name: 'Windows audio', group: 'Devices',
     hint: 'Choose the default speaker or microphone in Windows Sound settings. Lastra uses the devices it has already read.',
     observe(raw, now) {
@@ -137,6 +155,11 @@ function integrationSetupActions({ dataDirectory, sourceRoot, openLocal, openExt
   const local = (label, file) => ({ label, available: () => isRegularFile(file), open: () => openLocal(file) });
   const config = (file) => local('Open existing settings', path.join(dataDirectory, file));
   const guide = (file) => local('Open setup guide', path.join(sourceRoot, 'docs', file));
+  const create = (filename, label, key) => ({
+    label: 'Configure ' + label,
+    available: () => true,
+    open: () => openMonitorConfig(path.join(dataDirectory, filename), label, key, openLocal),
+  });
   return {
     obs: { settings: config('obs.json'), guide: guide('obs.md') },
     spotify: { settings: config('spotify-account.json'), guide: guide('app-views.md') },
@@ -144,6 +167,8 @@ function integrationSetupActions({ dataDirectory, sourceRoot, openLocal, openExt
     claude: { settings: config('claude.json'), guide: guide('claude-code.md') },
     chatgpt: { settings: config('chatgpt.json'), guide: guide('chatgpt.md') },
     services: { settings: config('service-checks.json'), guide: guide('telemetry.md') },
+    github: { settings: create('github-checks.json', 'GitHub checks', 'repositories'), guide: guide('app-views.md') },
+    'home-assistant': { settings: create('home-assistant.json', 'Home Assistant', 'entities'), guide: guide('app-views.md') },
     audio: { sound: { label: 'Open Windows Sound settings', available: () => platform === 'win32', open: () => openExternal('ms-settings:sound') } },
   };
 }
