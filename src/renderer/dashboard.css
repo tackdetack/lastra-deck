@@ -82,6 +82,7 @@
 #dashboard-switch[data-next='dashboard'] .dashboard-switch-dashboard,
 #dashboard-switch[data-next='stats'] .dashboard-switch-stats,
 #dashboard-switch[data-next='feeds'] .dashboard-switch-feeds,
+#dashboard-switch[data-next='world-monitor'] .dashboard-switch-world-monitor,
 #dashboard-switch[data-next='aquarium'] .dashboard-switch-aquarium { display: block; }
 
 .dashboard-sr-only {

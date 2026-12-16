@@ -89,6 +89,8 @@ window.LastraQuickTools = {
     const selects = Object.fromEntries(Object.keys(catalogs).map((field) => [field, document.getElementById('tools-' + field)]));
     const selected = {};
     let worldEnabled = false;
+    let petAllowed = true;
+    let worldAllowed = true;
     let savingHabitat = false;
 
     // Habitats saved by name in Settings → Habitats: choosing one recalls it at once.
@@ -134,8 +136,8 @@ window.LastraQuickTools = {
         select.disabled = !selected[field] || readOnly || savingHabitat;
       }
       renderSavedHabitats();
-      worldButton.disabled = !worldEnabled || savingHabitat;
-      petButton.disabled = expandPet.disabled = !selected.species || readOnly || savingHabitat;
+      worldButton.disabled = !worldEnabled || !worldAllowed || savingHabitat;
+      petButton.disabled = expandPet.disabled = !petAllowed || !selected.species || readOnly || savingHabitat;
     }
 
     function translateHabitats() {
@@ -363,7 +365,16 @@ window.LastraQuickTools = {
 
     return {
       get open() { return !panel.hidden; }, close,
-      render({ visible, unavailable, readOnly: nextReadOnly, revision, clips, runningFlows }) {
+      render({ visible, unavailable, readOnly: nextReadOnly, revision, clips, runningFlows, views = {} }) {
+        const visibilityChanged = petAllowed !== (views.pet !== false) || worldAllowed !== (views.aquarium !== false);
+        petAllowed = views.pet !== false;
+        worldAllowed = views.aquarium !== false;
+        petButton.closest('.tools-habitat').hidden = !petAllowed;
+        worldButton.closest('.tools-habitat').hidden = !worldAllowed;
+        const habitatTab = sectionButtons.find(button => button.getAttribute('aria-controls') === 'tools-habitats');
+        habitatTab.hidden = !petAllowed && !worldAllowed;
+        if (habitatTab.hidden && habitatTab.getAttribute('aria-pressed') === 'true') sectionButtons[0].click();
+        if (visibilityChanged) renderHabitats();
         if (!visible) close();
         opener.hidden = !visible;
         profileRevision = revision;

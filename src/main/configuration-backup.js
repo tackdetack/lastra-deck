@@ -7,7 +7,7 @@ const { portableFeeds } = require('./feeds');
 const { inspectTree, writeExchangeFile } = require('./profile-exchange');
 
 const SETTINGS = ['deck-appearance.json', 'deck-navigation.json', 'interface-language.json', 'pomodoro.json',
-  'timers.json', 'tool-choices.json', 'weather.json', 'feeds.json', 'deck-shortcuts.json', 'deck-view-only.json', 'deck-pet.json', 'aquarium.json',
+  'timers.json', 'tool-choices.json', 'weather.json', 'feeds.json', 'world-monitor.json', 'deck-shortcuts.json', 'deck-view-only.json', 'deck-pet.json', 'aquarium.json',
   'workspaces.json', 'watchlist.json', 'streaming-watchlist.json', 'snippets.json', 'audio-presets.json',
   'audio-pins.json', 'deck-page-lists.json', 'service-checks.json', 'hardware-thresholds.json', 'activity-rules.json',
   'monitoring.json', 'stats-selection.json'];
@@ -87,6 +87,7 @@ function readBundle(file) {
 
 function portableSettings(name, data) {
   if (name === 'feeds.json') return portableFeeds(data);
+  if (name === 'world-monitor.json') return require('./world-monitor').normalizeWorld(data);
   if (name === 'weather.json') {
     const location = require('./weather').normalizeLocation(data);
     if (!location) throw new Error('Invalid weather location.');

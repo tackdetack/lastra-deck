@@ -107,6 +107,8 @@ const livePreview = window.createLastraEditorPreview(document.getElementById('li
 });
 let largeKeys = false;
 window.bindLastraFeeds?.(api);
+window.bindLastraDeckViews?.(api);
+window.bindLastraWorldMonitor?.(api);
 const stageSurface = document.getElementById('deck-stage-surface');
 const stageClock = document.getElementById('deck-stage-clock');
 let stageClockFormat = 'locale';

@@ -1,0 +1,108 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const path = require('node:path');
+const { tempDir } = require('./helpers/temp-dir');
+const { WorldMonitor, normalizeWorld, scoreboard, bloombergVideo } = require('../src/main/world-monitor');
+const { videoBounds } = require('../src/main/world-video-host');
+const { Feeds } = require('../src/main/feeds');
+
+const game = (team = 'NYK', state = 'in') => ({
+  date: '2026-12-16T23:00:00Z',
+  competitions: [{ status: { type: { state, shortDetail: 'Q3' } }, competitors: [
+    { homeAway: 'home', team: { abbreviation: team }, score: '86' },
+    { homeAway: 'away', team: { abbreviation: 'BOS' }, score: '82' },
+  ] }],
+});
+const channel = 'UCIALMKvObZNtJ6AmdCLP7Lg';
+const directory = (videoId, resolvedAt) => ({ data: { liveVideoResolved: { channels: { [channel]: { videoId, resolvedAt } } } } });
+const url = 'https://example.org/feed.xml';
+
+test('settings validate external sources and persist configurable boards', t => {
+  const file = path.join(tempDir(t), 'world-monitor.json');
+  const world = new WorldMonitor(file);
+  assert.equal(world.settings().boards.video, true);
+  const settings = world.set({ boards: { video: false, news: true }, leagues: ['NBA'], teams: ['nyk'],
+    news: [{ label: 'News', url }], video: { source: 'youtube', url: 'https://youtu.be/QB5BNdBFujE', autoplay: true } });
+  assert.deepEqual(settings.teams, ['NYK']);
+  assert.equal(settings.video.url, 'https://www.youtube.com/watch?v=QB5BNdBFujE');
+  assert.deepEqual(new WorldMonitor(file).settings(), settings);
+  assert.throws(() => normalizeWorld({ news: [{ label: 'Local', url: 'https://127.0.0.1/feed' }] }), /public HTTPS/);
+  assert.throws(() => normalizeWorld({ leagues: ['OTHER'] }), /supported/);
+  assert.throws(() => normalizeWorld({ video: { source: 'youtube', url: 'https://example.org' } }));
+});
+
+test('scoreboard filters favorites, prioritizes live games, and hides scheduled scores', () => {
+  const result = scoreboard({ events: [game('NYK', 'pre'), game('NYK'), game('LAL')] }, ['NYK']);
+  assert.equal(result.length, 2);
+  assert.equal(result[0].state, 'in');
+  assert.equal(result[0].home.score, '86');
+  assert.equal(result[1].home.score, '');
+});
+
+test('scores and RSS fetch only enabled sources, share in-flight requests, cache failures and authorize news links', async t => {
+  let now = 1_000_000, count = 0, offline = false;
+  const opened = [];
+  const world = new WorldMonitor(path.join(tempDir(t), 'world-monitor.json'), { now: () => now, openExternal: async address => opened.push(address),
+    fetcher: async address => {
+      count++;
+      if (offline) throw Error('offline');
+      if (address === url) return new Response('<rss version="2.0"><channel><item><title>Test headline</title><link>https://example.org/story</link></item></channel></rss>');
+      assert.match(address, /basketball\/nba/);
+      return new Response(JSON.stringify({ events: [game()] }));
+    } });
+  world.set({ leagues: ['NBA'], teams: ['NYK'], news: [{ label: 'News', url }], boards: { video: false } });
+  const [data] = await Promise.all([world.snapshot(), world.snapshot()]);
+  assert.equal(count, 2);
+  assert.equal(data.scores[0].games[0].home.team, 'NYK');
+  const headline = data.news[0].rows[0];
+  assert.equal(headline.title, 'Test headline');
+  assert.equal(await world.openNews(headline.token), true);
+  assert.deepEqual(opened, ['https://example.org/story']);
+  assert.equal(await world.openNews('unknown-token'), false);
+  offline = true; now += 300000;
+  const stale = await world.snapshot();
+  assert.equal(stale.news[0].status, 'stale');
+  assert.equal(stale.scores[0].status, 'stale');
+  now += 3600001;
+  const expired = await world.snapshot();
+  assert.equal(expired.news[0].status, 'unavailable');
+  assert.equal(expired.scores[0].games.length, 0);
+  assert.equal(await world.openNews(headline.token), false);
+  world.set({ boards: { scores: false, news: false, video: false } });
+  const before = count;
+  await world.snapshot();
+  assert.equal(count, before);
+});
+
+test('Bloomberg resolves the directory and falls back when stale; video is muted and bounded', async t => {
+  const now = Date.parse('2026-12-16T12:00:00Z');
+  const id = 'aBcDeFgH123';
+  const data = directory(id, new Date(now - 1000).toISOString());
+  assert.equal(bloombergVideo(data, now), id);
+  assert.equal(bloombergVideo(directory(id, '2025-01-01'), now), 'QB5BNdBFujE');
+  const world = new WorldMonitor(path.join(tempDir(t), 'world-monitor.json'), { now: () => now,
+    fetcher: async () => new Response(JSON.stringify(data)) });
+  const video = await world.videoEntry();
+  assert.match(video.url, new RegExp(id));
+  assert.equal(new URL(video.url).searchParams.get('mute'), '1');
+  assert.equal(video.external, 'https://www.youtube.com/@markets/live');
+  assert.deepEqual(videoBounds({ x: 30, y: 40, width: 1000, height: 400 }, { width: 640, height: 360 }),
+    { x: 30, y: 40, width: 610, height: 320 });
+  assert.equal(videoBounds({ x: -1, y: 0, width: 500, height: 400 }, { width: 640, height: 360 }), null);
+});
+
+test('optional tabs persist independently of quote settings and retain the keys view', t => {
+  const file = path.join(tempDir(t), 'feeds.json');
+  const feeds = new Feeds(file);
+  feeds.setSettings({ quotes: { symbols: ['AAPL'] } });
+  feeds.setViews({ feeds: false, pet: false, 'world-monitor': false, tools: false, dashboard: false, stats: false });
+  assert.deepEqual(feeds.cycle(), ['keys']);
+  assert.equal(feeds.allows('pet'), false);
+  assert.deepEqual(feeds.settings().quotes.symbols, ['AAPL']);
+  feeds.setSettings({ quotes: { symbols: ['MSFT'] } });
+  assert.equal(new Feeds(file).allows('world-monitor'), false);
+  assert.equal(new Feeds(file).allows('tools'), false);
+  assert.deepEqual(new Feeds(file).settings().quotes.symbols, ['MSFT']);
+});

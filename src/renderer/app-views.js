@@ -258,6 +258,7 @@
 
   function open(id, fromContext) {
     const deckViews = window.LastraDeckViews;
+    if (!deckViews.allows('apps')) return;
     if (fromContext && deckViews.active && deckViews.active !== panel) return;
     selected = id;
     automatic = fromContext;
@@ -280,6 +281,7 @@
 
   window.LastraAppViews = {
     async open(id) {
+      if (!window.LastraDeckViews.allows('apps')) return;
       const version = ++loadVersion;
       open(null, false);
       if (await change({ type: 'select', viewId: id }) && version === loadVersion) open(id, false);
@@ -287,6 +289,7 @@
   };
 
   tab.addEventListener('click', async () => {
+    if (!window.LastraDeckViews.allows('apps')) return;
     if (!panel.hidden) return close(true);
     const version = ++loadVersion;
     open(null, false);

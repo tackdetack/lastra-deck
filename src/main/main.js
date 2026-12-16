@@ -210,6 +210,8 @@ const { DockerProvider } = require('./app-view-docker');
 const { TelemetryThresholds } = require('./telemetry-thresholds');
 const { WebEmbeds } = require('./app-view-web-embeds');
 const { WebEmbedHost } = require('./web-embed-host');
+const { WorldMonitor } = require('./world-monitor');
+const { WorldVideoHost } = require('./world-video-host');
 const { parseArgs } = require('./cli');
 const { createDisposables } = require('./disposables');
 const { createPowerEvents } = require('./power-events');
@@ -314,6 +316,9 @@ let serviceHealth = null;
 let kubernetesView = null;
 let telemetryThresholds = null;
 let webEmbedHost = null;
+let worldMonitor = null;
+let worldVideoHost = null;
+let worldVideoGeneration = 0;
 let edge = null;
 let syncDeckMonitoring = null;
 let deckReady = false;
@@ -505,6 +510,7 @@ function currentView() {
     deckView: opts.preview && opts.stats ? 'stats'
       : navigation?.current.view === 'obs' && !obs?.enabled ? 'keys' : navigation?.current.view,
     deckViewCycle: deckViewCycle(),
+    deckViewOptions: deckViewOptions(),
     deckStatsTab,
     viewOnly: viewOnly?.enabled === true,
     sessionBlocked: deckSession.blocked,
@@ -1045,7 +1051,10 @@ function revealDisplay() {
 }
 
 function syncWebEmbedSuspension() {
-  webEmbedHost?.setSuspended(gameSaving || viewOnly.enabled || deckReveal.active || deckSession.blocked || Boolean(aquarium?.lightingPreview) || pomodoro?.focusScreen);
+  const suspended = gameSaving || viewOnly.enabled || deckReveal.active || deckSession.blocked || Boolean(aquarium?.lightingPreview) || pomodoro?.focusScreen;
+  webEmbedHost?.setSuspended(suspended);
+  if (suspended) worldVideoGeneration++;
+  worldVideoHost?.setSuspended(suspended);
 }
 
 function revealDesktop() {
@@ -1371,12 +1380,17 @@ function deckViewAllowed(view) {
 
 function deckViewCycle() {
   const cycle = feeds?.cycle() ?? ['keys', 'dashboard', 'stats', 'feeds'];
+  if (deckViewAllowed('world-monitor')) cycle.push('world-monitor');
   return deckViewAllowed('aquarium') ? [...cycle, 'aquarium'] : cycle;
+}
+
+function deckViewOptions() {
+  return { ...feeds?.settings().views, aquarium: deckViewAllowed('aquarium') };
 }
 
 function sendDeckNavigation() {
   send('deck:navigation', { view: navigation.current.view, statsTab: deckStatsTab, sheet: deckSheet, views: deckViewCycle(),
-    aquariumPreview: Boolean(aquarium?.lightingPreview) });
+    enabledViews: deckViewOptions(), aquariumPreview: Boolean(aquarium?.lightingPreview) });
 }
 
 function setAquariumLightingPreview(value) {
@@ -1411,6 +1425,7 @@ function setDeckView(view) {
   if (!deckViewAllowed(view)) throw new Error('That deck view is turned off.');
   const before = navigation.current.view;
   navigation.setView(view);
+  if (view !== 'world-monitor') { worldVideoGeneration++; worldVideoHost?.stop(); }
   if (before !== view && view === 'feeds') refreshFeeds(true);
   setAquariumLightingPreview(null);
   if (before === 'stats' && navigation.current.view !== 'stats') processTelemetry?.stop();
@@ -1479,7 +1494,7 @@ function shortcutUnavailableOnDeck(command, binding) {
   if (pages.locked && ['next', 'previous', 'page', 'back'].includes(command)) return 'Paused while the page is locked';
   if (command === 'page' && (binding.activity !== activities.current.id
       || !store.current.pages.some(({ id }) => id === binding.target))) return 'Page unavailable in this activity';
-  if (command === 'view' && binding.target === 'aquarium' && !deckViewAllowed('aquarium')) return 'That deck view is turned off.';
+  if (command === 'view' && !deckViewAllowed(binding.target)) return 'That deck view is turned off.';
 }
 
 function runDeckShortcut(command, binding) {
@@ -1852,12 +1867,12 @@ function registerIpc({windows,workspaces}) {
   edit('editor:deck:reload', reloadDeck);
   edit('editor:deck:show', (view) => {
     const shown = view === 'pet' ? 'keys' : view;
-    if (typeof view !== 'string' || !['keys', 'dashboard', 'stats', 'feeds', 'aquarium', 'pet'].includes(view)) {
+    if (typeof view !== 'string' || !['keys', 'dashboard', 'stats', 'feeds', 'world-monitor', 'aquarium', 'pet'].includes(view)) {
       throw new Error('Invalid deck view.');
     }
     const display = deckDisplay();
     if (!display && !opts.windowed) return { ok: false, message: 'The XENEON EDGE is not connected.' };
-    if (!deckViewAllowed(shown)) return { ok: false, message: 'That deck view is turned off.' };
+    if (!deckViewAllowed(view)) return { ok: false, message: 'That deck view is turned off.' };
     if (!showDeck(display)) return { ok: false, message: 'The deck is unavailable right now.' };
     setDeckView(shown);
     sendDeckNavigation();
@@ -2193,6 +2208,57 @@ function registerIpc({windows,workspaces}) {
   });
   deck('widgets:open-entry', (slot, token) => widgetSources.open(slot, token));
   edit('editor:widgets:sources', () => widgetSources.configure());
+  edit('editor:deck-views:get', deckViewOptions);
+  edit('editor:deck-views:set', value => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)
+      || Object.entries(value).some(([view, enabled]) => !Object.hasOwn(deckViewOptions(), view) || typeof enabled !== 'boolean')) {
+      throw new Error('Invalid deck view settings.');
+    }
+    const { aquarium: habitat, ...views } = value;
+    if (Object.keys(views).length) feeds.setViews(views);
+    if (typeof habitat === 'boolean' && habitat !== aquarium.current.enabled) {
+      const current = configureAquarium({ ...aquarium.current, enabled: habitat });
+      if (editor && !editor.isDestroyed()) editor.webContents.send('editor:aquarium-changed', current);
+    }
+    if (!deckViewAllowed(navigation.current.view)) setDeckView('keys');
+    deckShortcuts?.sync();
+    sendDeckNavigation();
+    return deckViewOptions();
+  });
+  edit('editor:world-monitor:get', () => worldMonitor.settings());
+  edit('editor:world-monitor:set', value => {
+    const settings = worldMonitor.set(value);
+    worldVideoGeneration++;
+    worldVideoHost?.stop();
+    send('world-monitor:changed', true);
+    return settings;
+  });
+  deck('world-monitor:read', async () => {
+    if (!deckViewAllowed('world-monitor')) return null;
+    const data = worldMonitor.snapshot();
+    if (worldMonitor.settings().boards.stocks) await feeds.refresh({ markets: true, staleOnly: true }).catch(() => {});
+    const snapshot = await data;
+    const quotes = feeds.snapshot();
+    return { ...snapshot, stocks: { symbols: quotes.quotes.symbols, rows: quotes.quotes.rows,
+      updatedAt: quotes.updatedAt.quotes ?? null, provider: quotes.quotes.provider } };
+  });
+  deck('world-monitor:news:open', token => navigation.current.view === 'world-monitor' && deckViewAllowed('world-monitor')
+    ? worldMonitor.openNews(token) : false);
+  deck('world-monitor:video', async (action, bounds) => {
+    if (action === 'stop') {
+      worldVideoGeneration++;
+      worldVideoHost.stop();
+      return true;
+    }
+    if (navigation.current.view !== 'world-monitor' || !deckViewAllowed('world-monitor')) return false;
+    if (action === 'layout') return worldVideoHost.layout(bounds);
+    if (action === 'browser') return worldMonitor.openVideo();
+    if (action !== 'start') return false;
+    const generation = ++worldVideoGeneration;
+    const entry = await worldMonitor.videoEntry();
+    if (generation !== worldVideoGeneration || navigation.current.view !== 'world-monitor') return false;
+    return worldVideoHost.open(entry, bounds);
+  });
   edit('editor:feeds:get', () => feeds?.settings() ?? null);
   edit('editor:feeds:set', (value) => {
     feeds.setSettings(value ?? {});
@@ -2819,6 +2885,9 @@ async function start() {
     log,
   });
 
+  worldMonitor = new WorldMonitor(path.join(userData, 'world-monitor.json'), { openExternal: url => shell.openExternal(url) });
+  if (!deckViewAllowed(navigation.current.view)) navigation.setView('keys');
+
   activities = new ActivityProfiles({ directory: userData, stockDirectory: path.dirname(DEFAULT_PROFILE), explicitFile: opts.profile });
   activateActivity(opts.profile ? 'main' : navigation.current.activity);
   deckShortcuts = new DeckShortcuts({ file: path.join(userData, `deck-shortcuts${profileSuffix}.json`),
@@ -3049,6 +3118,8 @@ async function start() {
   });
   webEmbedHost = new WebEmbedHost({ BrowserWindow, WebContentsView, session, ipcMain, getOwner: () => win, openExternal, language: () => interfaceLanguage.language });
   disposables.add('web embeds', () => webEmbedHost.dispose());
+  worldVideoHost = new WorldVideoHost({ WebContentsView, session, getOwner: () => win, onState: state => send('world-monitor:video-state', state) });
+  disposables.add('world monitor video', () => worldVideoHost.dispose());
   syncWebEmbedSuspension();
   const webEmbeds = new WebEmbeds(path.join(app.getPath('userData'), 'web-embeds.json'), { host: webEmbedHost, openConfig, openExternal });
   terminalView = new TerminalView(path.join(app.getPath('userData'), 'terminal.json'), {

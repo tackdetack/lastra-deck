@@ -6,7 +6,12 @@ const { normalizeLocation, readForecast, readSun, rounded, roundTemperature, tem
 
 const WEATHER = ['open-meteo', 'openweather'];
 const QUOTES = ['yahoo', 'stooq', 'finnhub'];
-const OPTIONAL = ['dashboard', 'stats', 'feeds'];
+const OPTIONAL = ['dashboard', 'stats', 'world-monitor', 'pet', 'emoji', 'apps', 'obs', 'tools'];
+const VIEW_OPTIONS = ['feeds', ...OPTIONAL];
+
+function viewOptions(raw) {
+  return Object.fromEntries(OPTIONAL.map(view => [view, raw.views?.[view] !== false]));
+}
 const MAX_SYMBOLS = 12;
 const MAX_PAIRS = 6;
 const SYMBOL = /^[A-Za-z0-9.]{1,16}$/;
@@ -85,7 +90,7 @@ function portableFeeds(raw) {
   const weather = raw.weather ?? {}, quotes = raw.quotes ?? {};
   const symbols = list(quotes.symbols, SYMBOL, MAX_SYMBOLS);
   return {version:1, enabled:raw.enabled !== false,
-    views:{dashboard:raw.views?.dashboard !== false, stats:raw.views?.stats !== false},
+    views:viewOptions(raw),
     weather:{provider:provider(weather.provider, WEATHER, 'open-meteo'), temperatureUnit:temperatureUnit(weather.temperatureUnit), ...normalizeLocation(weather), place:placeName(weather.place)},
     quotes:{provider:provider(quotes.provider, QUOTES, 'yahoo'), symbols, labels:quoteLabels(quotes.labels,symbols)},
     currencies:{pairs:list(raw.currencies?.pairs,PAIR,MAX_PAIRS)}};
@@ -125,9 +130,9 @@ class Feeds {
   }
 
   allows(view) {
-    if (view === 'keys' || view === 'obs' || view === 'apps' || view === 'emoji') return true;
-    if (!OPTIONAL.includes(view)) return false;
+    if (view === 'keys') return true;
     if (view === 'feeds') return this.raw.enabled !== false;
+    if (!OPTIONAL.includes(view)) return false;
     return this.raw.views?.[view] !== false;
   }
 
@@ -140,7 +145,7 @@ class Feeds {
     const quotes = this.raw.quotes ?? {};
     return {
       enabled: this.raw.enabled !== false,
-      views: { dashboard: this.allows('dashboard'), stats: this.allows('stats'), feeds: this.allows('feeds') },
+      views: { ...viewOptions(this.raw), feeds: this.allows('feeds') },
       weather: {
         provider: provider(weather.provider, WEATHER, 'open-meteo'),
         temperatureUnit: temperatureUnit(weather.temperatureUnit),
@@ -192,10 +197,7 @@ class Feeds {
     const next = {
       version: 1,
       enabled: value.enabled === undefined ? this.raw.enabled !== false : value.enabled === true,
-      views: {
-        dashboard: value.views?.dashboard === undefined ? this.allows('dashboard') : value.views.dashboard === true,
-        stats: value.views?.stats === undefined ? this.allows('stats') : value.views.stats === true,
-      },
+      views: Object.fromEntries(OPTIONAL.map(view => [view, value.views?.[view] === undefined ? this.allows(view) : value.views[view] === true])),
       weather, quotes,
       currencies: { pairs: list(value.currencies?.pairs ?? this.raw.currencies?.pairs, PAIR, MAX_PAIRS) },
       ...(weatherApiKey ? { weatherApiKey } : {}),
@@ -211,6 +213,20 @@ class Feeds {
     this.attemptedAt = {};
     this.onChange(this.snapshot());
     return this.snapshot();
+  }
+
+  // Navigation settings never rewrite provider credentials or discard cached readings.
+  setViews(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)
+      || Object.entries(value).some(([view, enabled]) => !VIEW_OPTIONS.includes(view) || typeof enabled !== 'boolean')) {
+      throw new Error('Invalid deck view settings.');
+    }
+    const next = { ...this.raw, version: 1, enabled: value.feeds ?? this.allows('feeds'),
+      views: { ...viewOptions(this.raw), ...Object.fromEntries(Object.entries(value).filter(([view]) => view !== 'feeds')) } };
+    writeJsonSettings(this.file, next, { space: 2, failure: 'Could not save deck view settings.' });
+    this.raw = next;
+    this.onChange(this.snapshot());
+    return this.settings().views;
   }
 
   async refresh({ markets = true, staleOnly = false } = {}) {

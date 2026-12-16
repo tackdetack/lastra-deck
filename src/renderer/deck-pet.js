@@ -287,6 +287,7 @@
     }
 
     function setOpen(open, restoreFocus = false) {
+      if (open && !window.LastraDeckViews.allows('pet')) return;
       if (open === !panel.hidden) return;
       window.LastraDeckViews.setPanel(panel, open);
       toggle.setAttribute('aria-pressed', String(open));
@@ -560,15 +561,20 @@
       updateVisibility();
     });
     api.onFeeds?.(receiveWeather);
+    document.addEventListener('lastra:view-options', () => {
+      toggle.hidden = !state || !window.LastraDeckViews.allows('pet');
+      if (toggle.hidden && !panel.hidden) setOpen(false);
+    });
     api.onDeckPetOpen?.(() => {
-      if (toggle.hidden) toggle.hidden = false;
+      if (!window.LastraDeckViews.allows('pet')) return;
+      toggle.hidden = false;
       setOpen(true);
     });
     api.onDeckPet((next) => {
       const changed = state && Object.keys(next.settings).some((key) => next.settings[key] !== state.settings[key]);
       const motionChanged = state && state.settings.motion !== next.settings.motion;
       state = next;
-      if (toggle.hidden) toggle.hidden = false;
+      toggle.hidden = !window.LastraDeckViews.allows('pet');
       if (!visible) {
         updateVisibility();
         return;
