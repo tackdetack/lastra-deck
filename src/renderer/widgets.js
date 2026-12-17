@@ -584,7 +584,7 @@
     };
   }
 
-  const renderers = { voice:window.LastraVoiceWidget?.create, ...window.LastraTouchTools?.renderers, ...window.LastraFrames?.renderers, ...window.LastraInfoWidgets?.renderers, 'system-metric': metricCard, 'now-playing': mediaCard, spotify: mediaCard, netflix: mediaCard, youtube: youtubeCard,
+  const renderers = { 'live-tv': window.LastraLiveTvWidget?.create, voice:window.LastraVoiceWidget?.create, ...window.LastraTouchTools?.renderers, ...window.LastraFrames?.renderers, ...window.LastraInfoWidgets?.renderers, 'system-metric': metricCard, 'now-playing': mediaCard, spotify: mediaCard, netflix: mediaCard, youtube: youtubeCard,
     'audio-fader': audioControlCard, 'audio-encoder': audioControlCard, 'virtual-dial': audioControlCard,
     composition: compositionCard, timers: timersCard,
     decision: ({ settings }) => ({ root: decisionCard(settings.options), setVisible() {} }) };

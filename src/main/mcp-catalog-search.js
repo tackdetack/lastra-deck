@@ -136,6 +136,7 @@ const widgetInfo = {
   forecast: ['cloud-rain', ['weather', 'forecast', 'daily highs']],
   'world-clock': ['clock', ['time zone', 'world time', 'city']],
   'next-event': ['calendar', ['calendar', 'meeting', 'agenda']],
+  'live-tv': ['tv', ['live television', 'news', 'bloomberg', 'video']],
   'air-quality': ['wind', ['AQI', 'pollution', 'air quality']],
   'feed-list': ['rss', ['RSS', 'Atom', 'podcasts', 'releases']],
   'json-value': ['braces', ['JSON', 'endpoint', 'field']],
