@@ -134,6 +134,7 @@ contextBridge.exposeInMainWorld('lastra', {
   openWidgetEntry: (slot, token) => ipcRenderer.invoke('widgets:open-entry', slot, token),
   readWorldMonitor: () => ipcRenderer.invoke('world-monitor:read'),
   openWorldNews: token => ipcRenderer.invoke('world-monitor:news:open', token),
+  openStockSearch: symbol => ipcRenderer.invoke('world-monitor:stock:open', symbol),
   worldVideo: (action, bounds) => ipcRenderer.invoke('world-monitor:video', action, bounds),
   onWorldMonitorChanged: callback => subscribe('world-monitor:changed', callback),
   onWorldVideoState: callback => subscribe('world-monitor:video-state', callback),

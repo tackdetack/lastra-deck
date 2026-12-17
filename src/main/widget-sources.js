@@ -65,21 +65,22 @@ function entries(xml,source) {
     stack.push(name);
     if (stack.length > 48) throw Error('XML depth limit');
     if (stack.length === 1 && ['feed','rss','rdf'].includes(name)) found=true;
-    if (!entry && (name === 'entry' || name === 'item')) entry = {depth:stack.length,title:'',link:''};
+    if (!entry && (name === 'entry' || name === 'item')) entry = {depth:stack.length,title:'',link:'',pubdate:'',published:'',updated:'',date:''};
     if (entry && stack.length === entry.depth+1 && name === 'link' && tag.attributes.href &&
         (!tag.attributes.rel || tag.attributes.rel === 'alternate')) entry.link=tag.attributes.href;
   };
   parser.ontext = parser.oncdata = text => {
     if (!entry || stack.length !== entry.depth+1) return;
     const field = stack.at(-1);
-    if (field === 'title' || field === 'link') entry[field] = (entry[field]+text).slice(0,2048);
+    if (['title','link','pubdate','published','updated','date'].includes(field)) entry[field] = (entry[field]+text).slice(0,2048);
   };
   parser.onclosetag = () => {
     if (entry && stack.length === entry.depth) {
       const title = clean(entry.title,160);
       const url = https(entry.link.trim(),source.url);
       if (rows.length < 10 && title && url && title.toLowerCase().includes(source.filter) && !rows.some(r=>r.url === url)) {
-        rows.push({title,url,token:randomUUID()});
+        const publishedAt = [entry.pubdate, entry.published, entry.date, entry.updated].map(value => Date.parse(value)).find(Number.isFinite);
+        rows.push({title,url,token:randomUUID(), ...(publishedAt != null ? { publishedAt } : {})});
       }
       entry = null;
     }

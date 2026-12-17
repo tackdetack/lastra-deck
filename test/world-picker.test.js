@@ -104,13 +104,18 @@ test('World Monitor uses the touch pickers to reorder stocks and switch channels
   };
   doc.getElementById = byId;
   doc.querySelector = () => null;
-  const calls = [], storage = new Map();
+  doc.createElementNS = () => new Node(doc);
+  const calls = [], searchCalls = [], newsCalls = [], storage = new Map();
   let onVideoState;
-  const data = { boards: { stocks: true, video: true, news: false, scores: false },
-    stocks: { symbols: ['Z', 'A'], labels: { Z: 'Zulu', A: 'Alpha' }, rows: [{ symbol: 'Z', change: -1 }, { symbol: 'A', change: 3 }] },
+  const data = { boards: { stocks: true, video: true, news: true, scores: false },
+    stocks: { symbols: ['Z', 'A'], labels: { Z: 'Zulu', A: 'Alpha' }, rows: [{ symbol: 'Z', change: -1, trend: { kind: 'session', prices: [4, 3] } }, { symbol: 'A', change: 3 }] },
+    news: [{ label: 'BBC', status: 'ready' }, { label: 'Reuters', status: 'ready' }],
+    headlines: [{ title: 'Latest -Reuters', token: 'two' }, { title: 'Earlier -BBC', token: 'one' }],
     video: { channels: ['Bloomberg', 'Other News'], selected: 0, autoplay: false } };
   const api = {
     readWorldMonitor: async () => data,
+    openStockSearch: async symbol => { searchCalls.push(symbol); return true; },
+    openWorldNews: async token => { newsCalls.push(token); return true; },
     onWorldMonitorChanged() {}, onWorldVideoState: cb => { onVideoState = cb; },
     worldVideo: async (action, value) => {
       calls.push([action, value]);
@@ -131,6 +136,15 @@ test('World Monitor uses the touch pickers to reorder stocks and switch channels
   await new Promise(resolve => setImmediate(resolve));
   const order = () => byId('world-stocks').children.map(node => node.children[0].children[0].textContent);
   assert.deepEqual(order(), ['Z', 'A']);
+  const stock = byId('world-stocks').children[0];
+  assert.equal(stock.children[1].dataset.direction, 'down');
+  assert.match(stock.children[1].children[0].children[0].getAttribute('points'), /^2\.00,4\.00 98\.00,28\.00$/);
+  stock.children[0].children[0].fire('click');
+  assert.deepEqual(searchCalls, ['Z']);
+  const headlines = byId('world-news').children;
+  assert.deepEqual(headlines.map(node => node.textContent), ['Latest -Reuters', 'Earlier -BBC']);
+  headlines[0].fire('click');
+  assert.deepEqual(newsCalls, ['two']);
   byId('world-stocks-sort').fire('click');
   const sortMenu = byId('world-stocks-sort-options');
   assert.equal(sortMenu.hidden, false);

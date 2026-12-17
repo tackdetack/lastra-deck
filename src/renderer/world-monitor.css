@@ -119,3 +119,24 @@
 .live-tv-notice { white-space: normal; text-align: center; font-size: clamp(10px, 3.5cqw, 18px); }
 .live-tv-actions { flex: none; margin-top: 0; }
 .live-tv-actions .widget-action { min-height: clamp(26px, 10cqw, 45px); font-size: clamp(12px, 4cqw, 20px); }
+
+/* Three compact columns: tap the ticker, read the trend, then read the quote. */
+.world-stock-row { grid-template-columns: minmax(0, 1fr) minmax(38px, 0.75fr) auto; gap: 8px; }
+.world-card button.world-ticker {
+  display: inline-block;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: calc(26px * var(--text-scale));
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.world-stock-row .stock-sparkline { max-width: 112px; justify-self: center; }
+.world-stock-row > div:last-child { min-width: 0; }
+.world-stock-row .world-stock-identity small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
