@@ -6,16 +6,26 @@
   const panel = document.getElementById('world-monitor-panel');
   const byId = id => document.getElementById(id);
   const status = byId('world-status'), play = byId('world-video-play'), browser = byId('world-video-browser');
-  const channelControl = byId('world-video-channel');
+  const stage = byId('stage');
   const viewport = byId('world-video-viewport'), videoStatus = byId('world-video-status');
   let timer = null, busy = false, active = false, starting = false, attempted = false, generation = 0;
   let latest = null;
   const { normalizeStockSort, stockRows } = window.LastraStockSort;
-  const sortControl = byId('world-stocks-sort');
   const sortKey = 'lastra.world-monitor.stock-sort';
-  let sortMode = 'watchlist';
+  let sortMode = 'watchlist', selectingChannel = false;
   try { sortMode = normalizeStockSort(localStorage.getItem(sortKey)); } catch { /* storage unavailable */ }
-  sortControl.value = sortMode;
+  const { create } = window.LastraWorldPicker;
+  const sortOptions = [
+    { value: 'watchlist', label: 'Watchlist order' }, { value: 'name', label: 'Name A to Z' },
+    { value: 'symbol', label: 'Ticker A to Z' }, { value: 'gainers', label: 'Biggest gainers' },
+    { value: 'losers', label: 'Biggest losers' },
+  ];
+  const sortControl = create(byId('world-stocks-sort'), byId('world-stocks-sort-options'), { onSelect: selectSort });
+  sortControl.setOptions(sortOptions, sortMode);
+  const channelControl = create(byId('world-video-channel'), byId('world-video-channel-options'), {
+    onSelect: value => void selectChannel(value),
+    onOpenChange: open => { void api.worldVideo('picker', open).catch(() => {}); },
+  });
   const visible = () => !panel.hidden && !document.hidden && !window.LastraDeckViews.paused;
   const videoVisible = () => visible() && !document.querySelector('dialog[open]') && !byId('stage').inert
     && !byId('stage').hasAttribute('data-view-only') && latest?.boards.video;
@@ -101,32 +111,36 @@
     if (data.boards.stocks) stocks(data.stocks);
     if (data.boards.scores) scores(data.scores);
     if (data.boards.news) news(data.news);
-    showChannels(data.video);
-    if (!data.boards.video) stopVideo();
+    if (!selectingChannel) showChannels(data.video);
+    if (!data.boards.stocks) sortControl.close();
+    if (!data.boards.video) { channelControl.close(); stopVideo(); }
     if (videoVisible() && data.video.autoplay && !attempted) {
       attempted = true;
       setTimeout(() => { if (videoVisible()) void startVideo(); }, 300);
     }
   }
   function showChannels(video) {
-    channelControl.replaceChildren(...(video.channels ?? [video.name]).map((name, index) => new Option(name, String(index))));
-    channelControl.value = String(video.selected ?? 0);
+    channelControl.setOptions((video.channels ?? [video.name]).map((name, index) => ({ label: name, value: String(index) })), video.selected ?? 0);
+    channelControl.setDisabled(selectingChannel || !videoVisible());
   }
-  channelControl.addEventListener('change', async () => {
-    if (!latest?.boards.video || !videoVisible()) return;
+  async function selectChannel(value) {
+    if (!latest?.boards.video || !videoVisible() || selectingChannel) return;
     const wasPlaying = active || starting;
-    const selected = Number(channelControl.value);
+    const selected = Number(value);
+    if (!Number.isSafeInteger(selected) || selected < 0 || selected >= (latest.video.channels?.length ?? 1)) return;
+    selectingChannel = true;
+    channelControl.setDisabled(true);
     stopVideo();
-    channelControl.disabled = true;
     try {
       const result = await api.worldVideo('select', selected);
       if (!result?.channels) throw Error('Channel unavailable');
+      if (!latest) return;
       latest.video = result;
       showChannels(result);
       if (wasPlaying) await startVideo();
-    } catch (error) { videoStatus.textContent = error.message; showChannels(latest.video); }
-    finally { channelControl.disabled = byId('stage').hasAttribute('data-view-only'); }
-  });
+    } catch (error) { videoStatus.textContent = error.message; if (latest) showChannels(latest.video); }
+    finally { selectingChannel = false; channelControl.setDisabled(!videoVisible()); }
+  }
   async function refresh() {
     if (busy || !visible()) return;
     busy = true;
@@ -166,7 +180,10 @@
     void api.worldVideo('stop').catch(() => {});
   }
   function updateVisibility() {
-    play.disabled = browser.disabled = channelControl.disabled = byId('stage').hasAttribute('data-view-only');
+    play.disabled = browser.disabled = stage.hasAttribute('data-view-only');
+    channelControl.setDisabled(selectingChannel || !videoVisible());
+    sortControl.setDisabled(!visible() || stage.inert || Boolean(document.querySelector('dialog[open]')));
+    if (!visible()) { channelControl.close(); sortControl.close(); }
     if (!visible()) {
       clearInterval(timer); timer = null; attempted = false; stopVideo();
     } else if (timer === null) {
@@ -186,12 +203,13 @@
     catch (error) { videoStatus.textContent = error.message; }
   });
   byId('world-refresh').addEventListener('click', refresh);
-  sortControl.addEventListener('change', () => {
-    sortMode = normalizeStockSort(sortControl.value);
+  function selectSort(value) {
+    sortMode = normalizeStockSort(value);
+    sortControl.setOptions(sortOptions, sortMode);
     try { localStorage.setItem(sortKey, sortMode); } catch { /* storage unavailable */ }
     byId('world-stocks').scrollTop = 0;
     if (latest?.boards.stocks) stocks(latest.stocks);
-  });
+  }
   panel.addEventListener('lastra:close-view', () => setOpen(false));
   document.addEventListener('lastra:panel-pause', updateVisibility);
   document.addEventListener('visibilitychange', updateVisibility);
@@ -207,7 +225,7 @@
       updatedAt: data.updatedAt?.quotes ?? null, provider: data.quotes.provider };
     stocks(latest.stocks);
   });
-  api.onWorldMonitorChanged(() => { stopVideo(); attempted = false; latest = null; void refresh(); });
+  api.onWorldMonitorChanged(() => { channelControl.close(); sortControl.close(); stopVideo(); attempted = false; latest = null; updateVisibility(); void refresh(); });
   api.onWorldVideoState(state => { if (visible()) videoState(state); });
   window.LastraWorldMonitor = { setOpen };
 })();

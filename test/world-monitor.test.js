@@ -5,7 +5,7 @@ const test = require('node:test');
 const path = require('node:path');
 const { tempDir } = require('./helpers/temp-dir');
 const { WorldMonitor, normalizeWorld, scoreboard, bloombergVideo } = require('../src/main/world-monitor');
-const { videoBounds } = require('../src/main/world-video-host');
+const { WorldVideoHost, videoBounds } = require('../src/main/world-video-host');
 const { Feeds } = require('../src/main/feeds');
 
 const game = (team = 'NYK', state = 'in') => ({
@@ -159,4 +159,19 @@ test('market threshold rules report fresh received quotes once, recover and reti
   monitor.observe([], snapshot(110));
   assert.equal(inbox.snapshot().entries[0].status, 'retired');
   assert.throws(() => normalizeMarketAlerts([{ symbol: 'BAD', direction: 'above', price: -1 }]));
+});
+
+test('opening the channel picker hides the native video surface without closing playback', () => {
+  const host = new WorldVideoHost({});
+  const shown = [];
+  const view = { setVisible: visible => shown.push(visible) };
+  assert.equal(host.setPickerOpen(true), true, 'a picker may open before a player exists');
+  assert.equal(host.pickerOpen, true);
+  host.current = { view };
+  assert.equal(host.setPickerOpen('false'), false, 'only boolean commands are allowed');
+  assert.equal(host.setPickerOpen(true), true);
+  assert.equal(host.current.view, view);
+  assert.equal(host.setPickerOpen(false), true);
+  assert.deepEqual(shown, [false, true]);
+  assert.equal(host.current.view, view, 'the existing player remains loaded');
 });
