@@ -10,7 +10,7 @@ const { create } = require('../src/renderer/world-picker');
 // Minimal DOM fixture for event dispatch and list persistence. The picker
 // doesn't call focus() for pointer input, even when the deck cannot focus.
 class Node {
-  constructor(doc) { this.ownerDocument = doc; this.children = []; this.attrs = new Map(); this.events = new Map(); this.hidden = false; this.disabled = false; this.offsetTop = 0; this.offsetHeight = 52; this.clientHeight = 160; this.focused = false; this.dataset = {}; this.scrollTop = 0; }
+  constructor(doc) { this.ownerDocument = doc; this.children = []; this.isConnected = true; this.attrs = new Map(); this.events = new Map(); this.hidden = false; this.disabled = false; this.offsetTop = 0; this.offsetHeight = 52; this.clientHeight = 160; this.focused = false; this.dataset = {}; this.scrollTop = 0; }
   querySelector() { return this.children[0]; }
   setAttribute(name, value) { this.attrs.set(name, value); }
   getAttribute(name) { return this.attrs.get(name); }
@@ -19,6 +19,7 @@ class Node {
   getBoundingClientRect() { return { x: 10, y: 20, width: 500, height: 200 }; }
   querySelectorAll() { return []; }
   addEventListener(name, listener) { const group = this.events.get(name) ?? []; group.push(listener); this.events.set(name, group); }
+  removeEventListener(name, listener) { this.events.set(name, (this.events.get(name) ?? []).filter(item => item !== listener)); }
   fire(name, event = {}) { for (const listener of this.events.get(name) ?? []) listener({ target: this, preventDefault() {}, ...event }); }
   contains(node) { return node === this || this.children.some(child => child.contains(node)); }
   replaceChildren(...nodes) { this.children = nodes; for (const [index, node] of nodes.entries()) node.offsetTop = 52 * index; }
@@ -151,4 +152,72 @@ test('World Monitor uses the touch pickers to reorder stocks and switch channels
   assert.deepEqual(calls[3], ['select', 1]);
   assert.equal(byId('world-video-channel').disabled, false);
   win.LastraWorldMonitor.setOpen(false);
+});
+
+test('Live TV page widget reads configured channels, plays inline, hides the native view for its menu, and stops when hidden', async () => {
+  const doc = new Node();
+  doc.createElement = () => new Node(doc);
+  doc.body = doc.createElement('body');
+  const stage = doc.createElement('div');
+  doc.getElementById = () => stage;
+  doc.querySelectorAll = () => [];
+  const calls = [];
+  const videoListeners = new Set(), changedListeners = new Set();
+  const subscribe = listeners => callback => { listeners.add(callback); return () => listeners.delete(callback); };
+  let selected = 0;
+  const api = {
+    worldVideo: async (action, request) => {
+      calls.push({ action, ...request });
+      if (action === 'widget-read' || action === 'widget-select') {
+        if (action === 'widget-select') selected = request.value;
+        return { channels: ['Bloomberg Television', 'News 2'], selected };
+      }
+      if (action === 'widget-start') for (const callback of videoListeners) callback({ active: true, widgetToken: request.token });
+      return true;
+    },
+    onWorldVideoState: subscribe(videoListeners), onWorldMonitorChanged: subscribe(changedListeners),
+  };
+  const element = (tag, className, text) => {
+    const node = doc.createElement(tag); node.className = className; node.textContent = text ?? ''; return node;
+  };
+  const button = (text, click, options) => {
+    const node = element('button', options.className, text); node.disabled = options.disabled ?? false;
+    if (options.label) node.setAttribute('aria-label', options.label);
+    if (click) node.addEventListener('click', click);
+    return node;
+  };
+  class Observer { observe() {} disconnect() {} }
+  const win = { lastra: api, LastraWorldPicker: { create }, LastraDom: { element, button }, addEventListener() {}, removeEventListener() {} };
+  const context = { window: win, document: doc, ResizeObserver: Observer, MutationObserver: Observer,
+    crypto: require('node:crypto').webcrypto, setTimeout, clearTimeout };
+  vm.runInNewContext(fs.readFileSync(require.resolve('../src/renderer/live-tv-widget'), 'utf8'), context);
+  const widget = win.LastraLiveTvWidget.create({ id: 'tv', settings: { playback: 'manual' } });
+  widget.setVisible(true);
+  await new Promise(resolve => setImmediate(resolve));
+  const [header, , controls] = widget.root.children;
+  const [trigger, menu] = header.children[0].children;
+  const play = controls.children[0];
+  assert.equal(trigger.children[0].textContent, 'Bloomberg Television');
+  assert.equal(play.disabled, false);
+  trigger.fire('click');
+  assert.equal(menu.hidden, false);
+  menu.children[1].fire('click');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(trigger.children[0].textContent, 'News 2');
+  assert.equal(calls.find(call => call.action === 'widget-select').value, 1);
+  play.fire('click');
+  await new Promise(resolve => setImmediate(resolve));
+  const start = calls.find(call => call.action === 'widget-start');
+  assert.deepEqual([start.value.width, start.value.height], [500, 200]);
+  assert.equal(play.textContent, 'Stop');
+  trigger.fire('click');
+  assert.equal(calls.at(-1).action, 'widget-picker');
+  assert.equal(calls.at(-1).value, true);
+  trigger.fire('click');
+  assert.equal(calls.at(-1).value, false);
+  widget.setVisible(false);
+  assert.equal(calls.at(-1).action, 'widget-stop');
+  assert.equal(calls.at(-1).token, start.token);
+  assert.equal(videoListeners.size, 0);
+  assert.equal(changedListeners.size, 0);
 });

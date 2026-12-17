@@ -84,6 +84,12 @@
   }
 
   function sampleCard(type, settings, compact, sensor) {
+    if (type === 'live-tv') {
+      const root = element('article', 'lastra-widget widget-editor-preview');
+      root.append(element('strong', '', 'Live TV'), element('span', 'widget-source', 'Bloomberg Television'),
+        element('span', 'widget-source', t(catalog[type].requirement)));
+      return root;
+    }
     if (type==='youtube') {
       const root=element('article','lastra-widget widget-editor-preview');
       root.classList.toggle('widget-editor-bar',compact);

@@ -21,6 +21,12 @@
       if (trigger.disabled || !items.length || !menu.hidden) return;
       menu.hidden = false;
       trigger.setAttribute('aria-expanded', 'true');
+      delete menu.dataset.placement;
+      if (doc.documentElement) {
+        const rect = trigger.getBoundingClientRect();
+        const below = doc.documentElement.clientHeight - rect.bottom;
+        if (menu.getBoundingClientRect().height > below && rect.top > below) menu.dataset.placement = 'above';
+      }
       menu.scrollTop = 0;
       const current = buttons[items.findIndex(item => item.value === selected)] ?? buttons[0];
       if (current) menu.scrollTop = Math.max(0, current.offsetTop + current.offsetHeight - menu.clientHeight);
@@ -64,14 +70,14 @@
       if (trigger.disabled) close();
     }
 
-    trigger.addEventListener('click', () => { if (menu.hidden) open(); else close(); });
-    trigger.addEventListener('keydown', event => {
+    const toggle = () => { if (menu.hidden) open(); else close(); };
+    const triggerKey = event => {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         open(true);
       }
-    });
-    menu.addEventListener('keydown', event => {
+    };
+    const menuKey = event => {
       const index = buttons.indexOf(event.target);
       if (index < 0) return;
       const next = event.key === 'ArrowDown' ? Math.min(index + 1, buttons.length - 1)
@@ -80,19 +86,32 @@
       if (next < 0) return;
       event.preventDefault();
       buttons[next].focus();
-    });
-    doc.addEventListener('pointerdown', event => {
+    };
+    trigger.addEventListener('click', toggle);
+    trigger.addEventListener('keydown', triggerKey);
+    menu.addEventListener('keydown', menuKey);
+    const outside = event => {
       if (!trigger.contains(event.target) && !menu.contains(event.target)) close();
-    }, true);
-    doc.addEventListener('keydown', event => {
+    };
+    const escape = event => {
       if (event.key === 'Escape' && !menu.hidden) {
         event.preventDefault();
         close();
         trigger.focus({ preventScroll: true });
       }
-    });
+    };
+    doc.addEventListener('pointerdown', outside, true);
+    doc.addEventListener('keydown', escape);
 
-    return { setOptions, setDisabled, close };
+    function destroy() {
+      close();
+      trigger.removeEventListener('click', toggle);
+      trigger.removeEventListener('keydown', triggerKey);
+      menu.removeEventListener('keydown', menuKey);
+      doc.removeEventListener('pointerdown', outside, true);
+      doc.removeEventListener('keydown', escape);
+    }
+    return { setOptions, setDisabled, close, destroy };
   }
 
   if (typeof module === 'object') module.exports = { create };

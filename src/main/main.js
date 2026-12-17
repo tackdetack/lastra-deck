@@ -320,6 +320,7 @@ let worldMonitor = null;
 let marketAlerts = null;
 let worldVideoHost = null;
 let worldVideoGeneration = 0;
+let worldWidgetOwner = null;
 let edge = null;
 let syncDeckMonitoring = null;
 let deckReady = false;
@@ -541,6 +542,7 @@ function publishAgentPage({ page, reason } = pages.selection(store.current)) {
 function refreshPage(force = false) {
   const selection = pages.selection(store.current);
   const { page } = selection;
+  if (worldWidgetOwner && !sameWorldWidgetContext(worldWidgetOwner, worldWidgetContext(worldWidgetOwner.id))) stopWorldVideo();
   const { target, active } = pages.binding(page);
   const next = { id: page.id, reason: selection.reason, activity: activities?.current?.id, active, window: pages.foregroundWindow, present: pages.foregroundPresent,
     app: pages.foreground?.identity, keyboardLayout: pages.foreground?.keyboardLayout,
@@ -1056,6 +1058,7 @@ function syncWebEmbedSuspension() {
   webEmbedHost?.setSuspended(suspended);
   if (suspended) worldVideoGeneration++;
   worldVideoHost?.setSuspended(suspended);
+  if (suspended) worldWidgetOwner = null;
 }
 
 function revealDesktop() {
@@ -1421,12 +1424,69 @@ function refreshFeeds(staleOnly = false) {
   return feeds?.refresh({ markets, staleOnly }).catch(() => log('Could not refresh Feeds.'));
 }
 
+// A native video view is shared by World Monitor and any visible Live TV widget.
+function worldWidgetContext(id) {
+  if (navigation.current.view !== 'keys' || typeof id !== 'string' || id.length > 128 || !store?.current) return null;
+  const profile = store.current, page = pages.current(profile);
+  const widgets = [...(page.widgets ?? []), ...(profile.bar?.widgets ?? []),
+    ...(profile.sidebar?.mode === 'widgets' ? profile.sidebar.widgets : [])];
+  if (!widgets.some(item => item.id === id && item.type === 'live-tv')) return null;
+  return { id, profile, page: page.id, sheet: deckSheet };
+}
+function sameWorldWidgetContext(owner, context) {
+  return Boolean(owner && context && owner.id === context.id && owner.profile === context.profile
+    && owner.page === context.page && owner.sheet === context.sheet);
+}
+function stopWorldVideo() {
+  worldVideoGeneration++;
+  worldVideoHost?.setPickerOpen(false);
+  worldVideoHost?.stop();
+  worldWidgetOwner = null;
+}
+async function worldWidgetVideo(action, request) {
+  const { id, token, value } = request ?? {};
+  if (typeof token !== 'string' || !/^[a-f0-9-]{36}$/i.test(token)) return false;
+  const owned = worldWidgetOwner?.token === token && worldWidgetOwner?.id === id;
+  if (action === 'widget-stop') {
+    if (owned) stopWorldVideo();
+    return true;
+  }
+  const context = worldWidgetContext(id);
+  if (!context) return false;
+  if (action === 'widget-read') return worldMonitor.videoSummary();
+  if (action === 'widget-browser') return worldMonitor.openVideo();
+  if (action === 'widget-select') {
+    if (!worldMonitor.chooseVideo(value)) return false;
+    // The one physical player and selected channel are shared.
+    if (worldWidgetOwner) stopWorldVideo();
+    send('world-monitor:changed', true);
+    return worldMonitor.videoSummary();
+  }
+  if (action === 'widget-picker') return owned && sameWorldWidgetContext(worldWidgetOwner, context)
+    ? worldVideoHost.setPickerOpen(value) : true;
+  if (action === 'widget-layout') return owned && sameWorldWidgetContext(worldWidgetOwner, context)
+    ? worldVideoHost.layout(value) : false;
+  if (action !== 'widget-start') return false;
+  stopWorldVideo();
+  const owner = { ...context, token };
+  worldWidgetOwner = owner;
+  const generation = ++worldVideoGeneration;
+  try {
+    const entry = await worldMonitor.videoEntry();
+    if (generation !== worldVideoGeneration || worldWidgetOwner !== owner ||
+      !sameWorldWidgetContext(owner, worldWidgetContext(id))) return false;
+    return await worldVideoHost.open(entry, value);
+  } finally {
+    if (worldWidgetOwner === owner && !worldVideoHost.current) worldWidgetOwner = null;
+  }
+}
+
 function setDeckView(view) {
   if (view === 'obs' && !obs.enabled) throw new Error('Enable OBS in Lastra Settings.');
   if (!deckViewAllowed(view)) throw new Error('That deck view is turned off.');
   const before = navigation.current.view;
   navigation.setView(view);
-  if (view !== 'world-monitor') { worldVideoGeneration++; worldVideoHost?.setPickerOpen(false); worldVideoHost?.stop(); }
+  if (before !== view || (view !== 'world-monitor' && !worldWidgetOwner)) stopWorldVideo();
   if (before !== view && view === 'feeds') refreshFeeds(true);
   setAquariumLightingPreview(null);
   if (before === 'stats' && navigation.current.view !== 'stats') processTelemetry?.stop();
@@ -2239,8 +2299,7 @@ function registerIpc({windows,workspaces}) {
   edit('editor:world-monitor:set', value => {
     const settings = worldMonitor.set(value);
     marketAlerts?.observe(settings.alerts, feeds.snapshot());
-    worldVideoGeneration++;
-    worldVideoHost?.stop();
+    stopWorldVideo();
     send('world-monitor:changed', true);
     return settings;
   });
@@ -2258,9 +2317,9 @@ function registerIpc({windows,workspaces}) {
   deck('world-monitor:news:open', token => navigation.current.view === 'world-monitor' && deckViewAllowed('world-monitor')
     ? worldMonitor.openNews(token) : false);
   deck('world-monitor:video', async (action, bounds) => {
+    if (typeof action === 'string' && action.startsWith('widget-')) return worldWidgetVideo(action, bounds);
     if (action === 'stop') {
-      worldVideoGeneration++;
-      worldVideoHost.stop();
+      if (!worldWidgetOwner) stopWorldVideo();
       return true;
     }
     if (navigation.current.view !== 'world-monitor' || !deckViewAllowed('world-monitor')) return false;
@@ -3139,7 +3198,11 @@ async function start() {
   });
   webEmbedHost = new WebEmbedHost({ BrowserWindow, WebContentsView, session, ipcMain, getOwner: () => win, openExternal, language: () => interfaceLanguage.language });
   disposables.add('web embeds', () => webEmbedHost.dispose());
-  worldVideoHost = new WorldVideoHost({ WebContentsView, session, getOwner: () => win, onState: state => send('world-monitor:video-state', state) });
+  worldVideoHost = new WorldVideoHost({ WebContentsView, session, getOwner: () => win, onState: state => {
+    const owner = worldWidgetOwner;
+    send('world-monitor:video-state', { ...state, widgetToken: owner?.token ?? null });
+    if (owner && !state.active && !worldVideoHost?.current && worldWidgetOwner === owner) worldWidgetOwner = null;
+  } });
   disposables.add('world monitor video', () => worldVideoHost.dispose());
   syncWebEmbedSuspension();
   const webEmbeds = new WebEmbeds(path.join(app.getPath('userData'), 'web-embeds.json'), { host: webEmbedHost, openConfig, openExternal });

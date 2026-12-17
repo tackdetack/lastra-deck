@@ -226,6 +226,6 @@
     stocks(latest.stocks);
   });
   api.onWorldMonitorChanged(() => { channelControl.close(); sortControl.close(); stopVideo(); attempted = false; latest = null; updateVisibility(); void refresh(); });
-  api.onWorldVideoState(state => { if (visible()) videoState(state); });
+  api.onWorldVideoState(state => { if (visible() && !state.widgetToken) videoState(state); });
   window.LastraWorldMonitor = { setOpen };
 })();

@@ -74,6 +74,13 @@
       'Enable sports and choose leagues in Settings → World Monitor.', { count: { label: 'Games', value: 5, min: 1, max: 12 } }),
     'world-news': information('World news', 'World Monitor', 'Show headlines from your configured news sources.',
       'Enable news and choose RSS feeds in Settings → World Monitor.', { count: { label: 'Headlines', value: 5, min: 1, max: 12 } }),
+    'live-tv': {
+      name: 'Live TV', provider: 'World Monitor channels',
+      description: 'Play a configured live news channel directly on a deck page.',
+      requirement: 'Configure channels in Settings → World Monitor. Use a larger tile for video playback.',
+      size: { cols: 3, rows: 2 },
+      fields: { playback: { label: 'Playback', value: 'manual', choices: { manual: 'Tap to play', auto: 'Play when visible (muted)' } } },
+    },
     'world-clock': information('World clock', 'System clock', 'Time and date in another city.', 'Choose a time zone.', {
       zone: { label: 'Time zone', value: 'local', choices: { local: 'Local', UTC: 'UTC', ...zones } },
       format: { label: 'Clock', value: '24', choices: { 12: '12 hours', 24: '24 hours' } },
