@@ -19,6 +19,7 @@ class WorldVideoHost {
     this.getOwner = getOwner;
     this.onState = onState;
     this.suspended = false;
+    this.pickerOpen = false;
     this.current = null;
   }
 
@@ -74,6 +75,7 @@ class WorldVideoHost {
     remote.on('render-process-gone', () => {
       if (current === this.current) this.stop(true, 'Video could not load. Open the official stream in your browser.');
     });
+    view.setVisible(!this.pickerOpen);
     owner.contentView.addChildView(view);
     view.setBounds(rect);
     this.onState({ active: true, status: 'Loading video…' });
@@ -96,9 +98,18 @@ class WorldVideoHost {
     return true;
   }
 
+  // The native video surface is above the HTML dashboard. Hide it while
+  // its channel picker is open, without reloading or closing playback.
+  setPickerOpen(value) {
+    if (typeof value !== 'boolean') return false;
+    this.pickerOpen = value;
+    this.current?.view.setVisible(!value);
+    return true;
+  }
+
   setSuspended(value) {
     this.suspended = Boolean(value);
-    if (this.suspended) this.stop();
+    if (this.suspended) { this.setPickerOpen(false); this.stop(); }
   }
 
   stop(notify = true, status = '') {

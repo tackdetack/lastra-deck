@@ -1426,7 +1426,7 @@ function setDeckView(view) {
   if (!deckViewAllowed(view)) throw new Error('That deck view is turned off.');
   const before = navigation.current.view;
   navigation.setView(view);
-  if (view !== 'world-monitor') { worldVideoGeneration++; worldVideoHost?.stop(); }
+  if (view !== 'world-monitor') { worldVideoGeneration++; worldVideoHost?.setPickerOpen(false); worldVideoHost?.stop(); }
   if (before !== view && view === 'feeds') refreshFeeds(true);
   setAquariumLightingPreview(null);
   if (before === 'stats' && navigation.current.view !== 'stats') processTelemetry?.stop();
@@ -2270,6 +2270,7 @@ function registerIpc({windows,workspaces}) {
       worldVideoHost.stop();
       return worldMonitor.videoSummary();
     }
+    if (action === 'picker') return worldVideoHost.setPickerOpen(bounds);
     if (action === 'layout') return worldVideoHost.layout(bounds);
     if (action === 'browser') return worldMonitor.openVideo();
     if (action !== 'start') return false;

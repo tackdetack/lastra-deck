@@ -1,0 +1,154 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const stockSort = require('../src/shared/stock-sort');
+const { create } = require('../src/renderer/world-picker');
+
+// Minimal DOM fixture for event dispatch and list persistence. The picker
+// doesn't call focus() for pointer input, even when the deck cannot focus.
+class Node {
+  constructor(doc) { this.ownerDocument = doc; this.children = []; this.attrs = new Map(); this.events = new Map(); this.hidden = false; this.disabled = false; this.offsetTop = 0; this.offsetHeight = 52; this.clientHeight = 160; this.focused = false; this.dataset = {}; this.scrollTop = 0; }
+  querySelector() { return this.children[0]; }
+  setAttribute(name, value) { this.attrs.set(name, value); }
+  getAttribute(name) { return this.attrs.get(name); }
+  hasAttribute(name) { return this.attrs.has(name); }
+  append(...nodes) { this.children.push(...nodes); }
+  getBoundingClientRect() { return { x: 10, y: 20, width: 500, height: 200 }; }
+  querySelectorAll() { return []; }
+  addEventListener(name, listener) { const group = this.events.get(name) ?? []; group.push(listener); this.events.set(name, group); }
+  fire(name, event = {}) { for (const listener of this.events.get(name) ?? []) listener({ target: this, preventDefault() {}, ...event }); }
+  contains(node) { return node === this || this.children.some(child => child.contains(node)); }
+  replaceChildren(...nodes) { this.children = nodes; for (const [index, node] of nodes.entries()) node.offsetTop = 52 * index; }
+  focus() { this.focused = true; }
+}
+function fixture() {
+  const doc = new Node();
+  doc.createElement = () => new Node(doc);
+  const trigger = doc.createElement('button'), menu = doc.createElement('div');
+  trigger.setAttribute('aria-label', 'Choose');
+  trigger.replaceChildren(doc.createElement('span'));
+  menu.hidden = true;
+  const values = [], opened = [];
+  const picker = create(trigger, menu, { onSelect: value => values.push(value), onOpenChange: value => opened.push(value) });
+  return { doc, trigger, menu, values, opened, picker };
+}
+const options = [{ label: 'Watchlist order', value: 'watchlist' }, { label: 'Biggest gainers', value: 'gainers' }, { label: 'Biggest losers', value: 'losers' }];
+
+test('touch picker opens and selects inside the deck without focusing the window', () => {
+  const { trigger, menu, picker, values, opened } = fixture();
+  picker.setOptions(options, 'watchlist');
+  trigger.fire('click');
+  assert.equal(menu.hidden, false);
+  assert.equal(trigger.getAttribute('aria-expanded'), 'true');
+  assert.equal(menu.children[0].getAttribute('aria-selected'), 'true');
+  assert.equal(menu.children.some(node => node.focused), false);
+  menu.children[1].fire('click');
+  assert.deepEqual(values, ['gainers']);
+  assert.deepEqual(opened, [true, false]);
+  assert.equal(menu.hidden, true);
+  picker.setOptions(options, 'gainers');
+  assert.equal(trigger.children[0].textContent, 'Biggest gainers');
+  assert.equal(menu.children[1].getAttribute('aria-selected'), 'true');
+});
+
+test('picker stays open across unchanged data refreshes, dismisses outside, and never dispatches disabled options', () => {
+  const { doc, trigger, menu, picker, values, opened } = fixture();
+  picker.setOptions(options, 'losers');
+  trigger.fire('click');
+  const previous = menu.children[2];
+  picker.setOptions(options, 'losers');
+  assert.equal(menu.children[2], previous);
+  assert.equal(menu.hidden, false);
+  doc.fire('pointerdown', { target: previous });
+  assert.equal(menu.hidden, false);
+  doc.fire('pointerdown', { target: doc });
+  assert.equal(menu.hidden, true);
+  trigger.fire('click');
+  picker.setDisabled(true);
+  assert.equal(menu.hidden, true);
+  previous.fire('click');
+  trigger.fire('click');
+  assert.equal(menu.hidden, true);
+  assert.deepEqual(values, []);
+  assert.deepEqual(opened, [true, false, true, false]);
+});
+
+test('picker opens with keyboard, navigates options and dismisses using Escape', () => {
+  const { doc, trigger, menu, picker } = fixture();
+  picker.setOptions(options, 'watchlist');
+  trigger.fire('keydown', { key: 'ArrowDown' });
+  assert.equal(menu.children[0].focused, true);
+  menu.fire('keydown', { key: 'End', target: menu.children[0] });
+  assert.equal(menu.children[2].focused, true);
+  doc.fire('keydown', { key: 'Escape' });
+  assert.equal(menu.hidden, true);
+  assert.equal(trigger.focused, true);
+});
+
+test('World Monitor uses the touch pickers to reorder stocks and switch channels while keeping playback', async () => {
+  const doc = new Node();
+  doc.createElement = () => new Node(doc);
+  const nodes = new Map();
+  const byId = id => {
+    if (!nodes.has(id)) {
+      const node = doc.createElement('div');
+      if (id.endsWith('-options') || id === 'world-monitor-panel') node.hidden = true;
+      if (id === 'world-stocks-sort' || id === 'world-video-channel') node.replaceChildren(doc.createElement('span'));
+      nodes.set(id, node);
+    }
+    return nodes.get(id);
+  };
+  doc.getElementById = byId;
+  doc.querySelector = () => null;
+  const calls = [], storage = new Map();
+  let onVideoState;
+  const data = { boards: { stocks: true, video: true, news: false, scores: false },
+    stocks: { symbols: ['Z', 'A'], labels: { Z: 'Zulu', A: 'Alpha' }, rows: [{ symbol: 'Z', change: -1 }, { symbol: 'A', change: 3 }] },
+    video: { channels: ['Bloomberg', 'Other News'], selected: 0, autoplay: false } };
+  const api = {
+    readWorldMonitor: async () => data,
+    onWorldMonitorChanged() {}, onWorldVideoState: cb => { onVideoState = cb; },
+    worldVideo: async (action, value) => {
+      calls.push([action, value]);
+      if (action === 'select') return { ...data.video, selected: value };
+      return true;
+    },
+  };
+  const win = { lastra: api, LastraStockSort: stockSort, LastraWorldPicker: { create },
+    LastraDeckViews: { paused: false, setPanel: (node, open) => { node.hidden = !open; } }, addEventListener() {} };
+  class Observer { observe() {} }
+  const context = {
+    window: win, document: doc, ResizeObserver: Observer, MutationObserver: Observer,
+    setInterval: () => 1, clearInterval() {}, setTimeout() {},
+    localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+  };
+  vm.runInNewContext(fs.readFileSync(require.resolve('../src/renderer/world-monitor'), 'utf8'), context);
+  win.LastraWorldMonitor.setOpen(true);
+  await new Promise(resolve => setImmediate(resolve));
+  const order = () => byId('world-stocks').children.map(node => node.children[0].children[0].textContent);
+  assert.deepEqual(order(), ['Z', 'A']);
+  byId('world-stocks-sort').fire('click');
+  const sortMenu = byId('world-stocks-sort-options');
+  assert.equal(sortMenu.hidden, false);
+  sortMenu.children[3].fire('click');
+  assert.deepEqual(order(), ['A', 'Z']);
+  assert.equal(storage.get('lastra.world-monitor.stock-sort'), 'gainers');
+  assert.equal(byId('world-stocks-sort').children[0].textContent, 'Biggest gainers');
+
+  onVideoState({ active: true });
+  byId('world-video-channel').fire('click');
+  const channelMenu = byId('world-video-channel-options');
+  assert.equal(channelMenu.hidden, false);
+  assert.deepEqual(calls.at(-1), ['picker', true]);
+  channelMenu.children[1].fire('click');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(channelMenu.hidden, true);
+  assert.equal(byId('world-video-channel').children[0].textContent, 'Other News');
+  assert.deepEqual(calls.map(call => call[0]), ['picker', 'picker', 'stop', 'select', 'start']);
+  assert.deepEqual(calls[3], ['select', 1]);
+  assert.equal(byId('world-video-channel').disabled, false);
+  win.LastraWorldMonitor.setOpen(false);
+});

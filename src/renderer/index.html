@@ -653,7 +653,13 @@
       </header>
       <div id="world-boards">
         <article class="world-card world-video" data-board="video">
-          <div class="world-stocks-header"><h3 id="world-video-name">Live TV</h3><select id="world-video-channel" aria-label="Live channel"><option>Bloomberg Television</option></select></div>
+          <div class="world-stocks-header">
+            <h3 id="world-video-name">Live TV</h3>
+            <div class="world-picker">
+              <button type="button" id="world-video-channel" class="world-picker-trigger" aria-label="Live channel" aria-haspopup="listbox" aria-expanded="false" aria-controls="world-video-channel-options" disabled><span>Bloomberg Television</span></button>
+              <div class="world-picker-menu" id="world-video-channel-options" role="listbox" aria-label="Live channel" hidden></div>
+            </div>
+          </div>
           <div id="world-video-viewport"><span>Start live video</span></div>
           <div class="world-video-controls">
             <button type="button" id="world-video-play">Play video</button>
@@ -664,13 +670,10 @@
         <article class="world-card" data-board="stocks">
           <div class="world-stocks-header">
             <h3>Stocks</h3>
-            <select id="world-stocks-sort" aria-label="Sort stocks">
-              <option value="watchlist">Watchlist order</option>
-              <option value="name">Name A to Z</option>
-              <option value="symbol">Ticker A to Z</option>
-              <option value="gainers">Biggest gainers</option>
-              <option value="losers">Biggest losers</option>
-            </select>
+            <div class="world-picker">
+              <button type="button" id="world-stocks-sort" class="world-picker-trigger" aria-label="Sort stocks" aria-haspopup="listbox" aria-expanded="false" aria-controls="world-stocks-sort-options"><span>Watchlist order</span></button>
+              <div class="world-picker-menu" id="world-stocks-sort-options" role="listbox" aria-label="Sort stocks" hidden></div>
+            </div>
           </div>
           <p id="world-stocks-status" class="world-note"></p>
           <div id="world-stocks" class="world-list"></div>
@@ -1102,6 +1105,7 @@
   <script src="dashboard-agenda.js"></script>
   <script src="dashboard.js"></script>
   <script src="feeds.js"></script>
+  <script src="world-picker.js"></script>
   <script src="world-monitor.js"></script>
   <script src="stats-layout.js"></script>
   <script src="stats-timeline.js"></script>

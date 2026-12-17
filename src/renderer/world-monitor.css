@@ -34,19 +34,71 @@
 .world-card h3 { margin: 0; font-size: calc(30px * var(--text-scale)); font-weight: 650; line-height: 1.15; }
 .world-note { color: var(--muted-text); font-size: calc(19px * var(--text-scale)); margin: 0; line-height: 1.3; }
 .world-stocks-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-#world-stocks-sort, #world-video-channel {
+/* In-window menus work on the physical deck without activating its native window. */
+.world-picker { position: relative; min-width: 0; max-width: 100%; flex: 0 1 auto; }
+.world-picker:has(.world-picker-menu:not([hidden])) { z-index: 12; }
+.world-card .world-picker-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
   min-width: 0;
   max-width: 100%;
   min-height: 52px;
   padding: 8px 12px;
-  border: 1px solid rgb(127 127 127 / 35%);
   border-radius: 12px;
-  color: var(--text);
-  background: var(--surface, #282b30);
   font: inherit;
   font-size: calc(20px * var(--text-scale));
-  cursor: pointer;
+  text-align: left;
+  touch-action: manipulation;
 }
+.world-picker-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.world-picker-trigger::after {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+.world-picker-trigger[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+.world-picker-trigger:disabled { opacity: .5; cursor: default; }
+.world-picker-menu {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto auto;
+  width: 100%;
+  min-width: min(100%, 180px);
+  max-height: min(390px, 44vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  padding: 5px;
+  border: 1px solid var(--control-border, #777);
+  border-radius: 12px;
+  background: var(--background, #202329);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 40%);
+}
+.world-card .world-picker-menu button {
+  width: 100%;
+  min-height: 52px;
+  margin: 0 0 3px;
+  padding: 9px 10px;
+  font-size: calc(20px * var(--text-scale));
+  border-radius: 8px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  touch-action: pan-y;
+}
+.world-picker-menu button:last-child { margin-bottom: 0; }
+.world-card .world-picker-menu button[aria-selected="true"] {
+  border-color: var(--app, #85bcff);
+  background: rgb(127 127 127 / 27%);
+  font-weight: 650;
+}
+.world-picker-menu button:focus-visible, .world-picker-trigger:focus-visible { outline: 2px solid var(--app, #85bcff); outline-offset: -2px; }
 .world-stock-identity { min-width: 0; }
 .world-row > div:last-child { text-align: right; }
 .world-list { min-height: 0; overflow: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; }
