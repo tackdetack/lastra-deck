@@ -38,7 +38,7 @@
       const rows = window.LastraStockSort.stockRows(sample, settings.order).slice(0, settings.count);
       const fmt = value => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 }) : '—';
       return rows.length ? { title, at: sample.updatedAt, stale: Boolean(sample.updatedAt && Date.now() - sample.updatedAt > 3600000),
-        rows: rows.map(item => ({ title: item.symbol + ' · ' + (!item.error && Number.isFinite(item.price) ? (item.currency ? item.currency + ' ' : '') + fmt(item.price) : 'Unavailable'),
+        rows: rows.map(item => ({ symbol: item.symbol, trend: item.trend, title: !item.error && Number.isFinite(item.price) ? (item.currency ? item.currency + ' ' : '') + fmt(item.price) : 'Unavailable',
           change: !item.error && Number.isFinite(item.change) ? (item.change > 0 ? '+' : '') + fmt(item.change) + '%' : '',
           direction: item.change > 0 ? 'up' : item.change < 0 ? 'down' : 'flat' })) } : { title, value: t('Add stock symbols in Market data') };
     }
@@ -47,7 +47,7 @@
       const sources = sports ? sample.scores : sample.news;
       if (!sources?.length) return { title, value: t('Configure World Monitor') };
       const rows = sports ? sources.flatMap(source => source.games.map(game => ({ title: game.away.team + ' ' + game.away.score + ' · ' + game.home.team + ' ' + game.home.score + ' · ' + game.status })))
-        : sources.flatMap(source => source.rows.map(row => ({ title: source.label + ' · ' + row.title })));
+        : (sample.headlines ?? []).map(row => ({ title: row.title }));
       return { title, stale: sources.some(source => source.status === 'stale'),
         ...(rows.length ? { rows: rows.slice(0, settings.count) } : { value: t(sources.every(source => source.status === 'unavailable') ? 'Unavailable' : 'No matching entries') }) };
     }
@@ -237,6 +237,24 @@
       if (rows) {
         const list = element('div', 'widget-info-list');
         for (const row of rows) {
+          if (row.symbol) {
+            const item = element('div', 'widget-info-row widget-market-row');
+            const ticker = button(row.symbol, async () => {
+              try { if (await api.openStockSearch(row.symbol) === true) return; } catch { /* unavailable */ }
+              ticker.title = t('Stock search unavailable');
+            }, { className: 'widget-market-ticker', disabled: preview });
+            ticker.title = 'Search Google for ' + row.symbol;
+            ticker.setAttribute('aria-label', ticker.title);
+            const quote = element('span', 'widget-market-price', row.title);
+            if (row.change) {
+              const change = element('strong', 'widget-market-change', row.change);
+              change.dataset.direction = row.direction;
+              quote.append(change);
+            }
+            item.append(ticker, window.LastraStockSort.stockSparklineNode(document, row.trend), quote);
+            list.append(item);
+            continue;
+          }
           const item = row.token ? button(row.title, async () => {
             try { if (await api.openWidgetEntry(settings.slot, row.token)) return; } catch { /* expired or disabled */ }
             item.textContent = t('Entry unavailable');
@@ -271,9 +289,9 @@
         { title: 'Team sync', startAt: now + 2700000, endAt: now + 4500000, join: 'sample-2' },
         { title: 'Planning', startAt: now + 6300000, endAt: now + 8100000 },
       ] },
-      'market-watch': { symbols: ['AAPL','MSFT','NVDA'], rows: [{ symbol: 'AAPL', price: 100, change: 1.2 }, { symbol: 'MSFT', price: 200, change: -0.5 }, { symbol: 'NVDA', price: 125, change: 0 }], updatedAt: now },
+      'market-watch': { symbols: ['AAPL','MSFT','NVDA'], rows: [{ symbol: 'AAPL', price: 100, change: 1.2, trend: { kind: 'session', prices: [98, 98.5, 98.2, 99, 100] } }, { symbol: 'MSFT', price: 200, change: -0.5, trend: { kind: 'session', prices: [202, 201, 201.5, 200.4, 200] } }, { symbol: 'NVDA', price: 125, change: 0, trend: { kind: 'session', prices: [125, 124, 126, 125] } }], updatedAt: now },
       'sports-scores': { scores: [{ status: 'ready', games: [{ away: { team: 'NYK', score: '101' }, home: { team: 'BOS', score: '98' }, status: 'Q4' }] }] },
-      'world-news': { news: [{ label: 'Sample news', status: 'ready', rows: [{ title: 'Market opening briefing' }, { title: 'Technology news' }] }] },
+      'world-news': { news: [{ label: 'Sample news', status: 'ready', rows: [] }], headlines: [{ title: 'Market opening briefing -Sample news' }, { title: 'Technology news -Sample news' }] },
       'air-quality': { label: 'Torino', eu: 24, us: 42 }, 'json-value': { label: 'Slot ' + settings.slot, value: '38%' },
       'feed-list': { label: 'Slot ' + settings.slot, rows: ['Release notes', 'New episode', 'Weekly update'].map(title => ({ title, token: 'sample' })) },
     })[type]);

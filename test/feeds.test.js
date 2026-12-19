@@ -158,7 +158,7 @@ test('Feeds keeps ticker market caps and currency rates, then removes empty grou
   const feeds = new Feeds(path.join(tempDir(t, 'lastra-feeds-'), 'feeds.json'), {
     fetch: async (url) => {
       const address = new URL(url);
-      if (address.pathname.includes('finance/quote')) return json({ quoteResponse: { result: [{ regularMarketPrice: 155, marketCap: null }] } });
+      if (address.pathname.endsWith('/chart/MSFT')) return json({ chart: { result: [{ meta: { regularMarketPrice: 155 }, indicators: { quote: [{ close: [151, 155] }] } }] } });
       if (address.pathname.includes('fundamentals-timeseries')) {
         capitalisationRequests++;
         return json({ timeseries: { result: [{ meta: { symbol: ['MSFT'] }, trailingMarketCap: [
@@ -190,4 +190,46 @@ test('Feeds keeps ticker market caps and currency rates, then removes empty grou
   await feeds.refresh();
   assert.equal(rateRequests, 4);
   assert.equal(capitalisationRequests, 1);
+});
+
+test('Yahoo watchlist chart uses genuine intraday closes and filters invalid candles without another quote request', async t => {
+  let requests = 0;
+  const feeds = new Feeds(path.join(tempDir(t), 'feeds.json'), { fetch: async url => {
+    if (url.pathname.endsWith('/chart/AAPL')) {
+      requests++;
+      assert.equal(url.searchParams.get('range'), '1d');
+      assert.equal(url.searchParams.get('interval'), '5m');
+      return { ok: true, json: async () => ({ chart: { result: [{
+        meta: { regularMarketPrice: 105, chartPreviousClose: 100, marketCap: 10000, currency: 'USD' },
+        indicators: { quote: [{ open: [100], high: [103, 106], low: [99, 103], close: [101, null, 103, '104', 105, 0] }] },
+      }] } }) };
+    }
+    throw Error('Unexpected request: ' + url);
+  } });
+  feeds.setSettings({ quotes: { symbols: ['AAPL'] } });
+  const [row] = (await feeds.refresh()).quotes.rows;
+  assert.equal(requests, 1);
+  assert.equal(row.price, 105);
+  assert.deepEqual([row.open, row.high, row.low, row.change], [100, 106, 99, 5]);
+  assert.deepEqual(row.trend, { kind: 'session', prices: [101, 103, 105] });
+});
+
+test('providers without candle history use only observed prices and clear them on a provider switch', async t => {
+  let now = 1_000_000, price = 95;
+  t.mock.method(Date, 'now', () => now);
+  const feeds = new Feeds(path.join(tempDir(t), 'feeds.json'), { fetch: async url => {
+    if (url.hostname === 'stooq.com') return { ok: true, text: async () => 'Symbol,Close\nAAPL.US,' + price };
+    if (url.pathname.endsWith('/chart/AAPL')) return { ok: false, status: 503 };
+    if (url.pathname.endsWith('/finance/quote')) return { ok: true, json: async () => ({ quoteResponse: { result: [{ regularMarketPrice: 42 }] } }) };
+    throw Error('No history');
+  } });
+  feeds.setSettings({ quotes: { symbols: ['AAPL.US'], provider: 'stooq' } });
+  assert.equal((await feeds.refresh()).quotes.rows[0].trend, undefined);
+  now += 60_000; price = 97;
+  assert.deepEqual((await feeds.refresh()).quotes.rows[0].trend, { kind: 'sampled', prices: [95, 97] });
+  now += 86_400_001; price = 99;
+  assert.equal((await feeds.refresh()).quotes.rows[0].trend, undefined);
+  feeds.setSettings({ quotes: { provider: 'yahoo' } });
+  assert.deepEqual(feeds.snapshot().quotes.rows, []);
+  assert.equal((await feeds.refresh()).quotes.rows[0].trend, undefined);
 });

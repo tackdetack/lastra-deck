@@ -175,3 +175,29 @@ test('opening the channel picker hides the native video surface without closing 
   assert.deepEqual(shown, [false, true]);
   assert.equal(host.current.view, view, 'the existing player remains loaded');
 });
+
+test('news headlines appear in one publication-ordered list, with agency suffixes and working tokens', async t => {
+  const now = Date.parse('2026-12-17T15:00:00Z');
+  const opened = [];
+  const world = new WorldMonitor(path.join(tempDir(t), 'world.json'), { now: () => now, openExternal: async url => opened.push(url),
+    fetcher: async address => new Response(address.endsWith('one.xml') ?
+      '<rss><channel><item><title>Older story</title><link>https://example.org/older</link><pubDate>Thu, 17 Dec 2026 11:00:00 GMT</pubDate></item><item><title>Undated</title><link>https://example.org/undated</link></item></channel></rss>' :
+      '<feed><entry><title>Breaking story</title><link href="https://example.org/breaking"/><published>2026-12-17T13:00:00Z</published></entry><entry><title>Another story</title><link href="https://example.org/another"/><updated>2026-12-17T12:00:00Z</updated></entry></feed>') });
+  world.set({ boards: { scores: false, video: false }, news: [{ label: 'BBC', url: 'https://example.org/one.xml' }, { label: 'Reuters', url: 'https://example.org/two.xml' }] });
+  const snapshot = await world.snapshot();
+  assert.deepEqual(snapshot.headlines.map(row => row.title), ['Breaking story -Reuters', 'Another story -Reuters', 'Older story -BBC', 'Undated -BBC']);
+  assert.equal(await world.openNews(snapshot.headlines[0].token), true);
+  assert.deepEqual(opened, ['https://example.org/breaking']);
+  assert.equal(snapshot.headlines.at(-1).publishedAt, null);
+});
+
+test('sparklines use real values, remain flat for unchanged prices, and search only configured stock tickers', () => {
+  const { stockSparkline, stockSearchUrl } = require('../src/shared/stock-sort');
+  assert.equal(stockSparkline({ kind: 'session', prices: [100, null] }), null);
+  assert.equal(stockSparkline({ kind: 'session', prices: [100, 98, 103] }).direction, 'up');
+  assert.equal(stockSparkline({ kind: 'sampled', prices: [103, 98] }).direction, 'down');
+  assert.equal(stockSparkline({ kind: 'session', prices: [100, 100] }).points, '2.00,16.00 98.00,16.00');
+  assert.equal(stockSearchUrl('AAPL.US', ['AAPL.US']), 'https://www.google.com/search?q=AAPL%20stock');
+  assert.equal(stockSearchUrl('MSFT', ['AAPL']), null);
+  assert.equal(stockSearchUrl('https://example.org', ['https://example.org']), null);
+});

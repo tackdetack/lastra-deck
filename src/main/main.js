@@ -2314,6 +2314,17 @@ function registerIpc({windows,workspaces}) {
     return { ...snapshot, stocks: { symbols: quotes.quotes.symbols, labels: quotes.quotes.labels, rows: quotes.quotes.rows,
       updatedAt: quotes.updatedAt.quotes ?? null, provider: quotes.quotes.provider } };
   });
+  deck('world-monitor:stock:open', async symbol => {
+    const world = navigation.current.view === 'world-monitor' && deckViewAllowed('world-monitor') && worldMonitor.settings().boards.stocks;
+    const profile = store.current;
+    const widget = navigation.current.view === 'keys' && [ ...(pages.current(profile).widgets ?? []), ...(profile.bar?.widgets ?? []),
+      ...(profile.sidebar?.mode === 'widgets' ? profile.sidebar.widgets : []) ].some(item => item.type === 'market-watch');
+    if (!world && !widget) return false;
+    const url = require('../shared/stock-sort').stockSearchUrl(symbol, feeds.settings().quotes.symbols);
+    if (!url) return false;
+    await shell.openExternal(url);
+    return true;
+  });
   deck('world-monitor:news:open', token => navigation.current.view === 'world-monitor' && deckViewAllowed('world-monitor')
     ? worldMonitor.openNews(token) : false);
   deck('world-monitor:video', async (action, bounds) => {

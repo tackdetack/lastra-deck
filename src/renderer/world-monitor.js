@@ -10,7 +10,7 @@
   const viewport = byId('world-video-viewport'), videoStatus = byId('world-video-status');
   let timer = null, busy = false, active = false, starting = false, attempted = false, generation = 0;
   let latest = null;
-  const { normalizeStockSort, stockRows } = window.LastraStockSort;
+  const { normalizeStockSort, stockRows, stockSparklineNode } = window.LastraStockSort;
   const sortKey = 'lastra.world-monitor.stock-sort';
   let sortMode = 'watchlist', selectingChannel = false;
   try { sortMode = normalizeStockSort(localStorage.getItem(sortKey)); } catch { /* storage unavailable */ }
@@ -46,13 +46,24 @@
     host.replaceChildren();
     byId('world-stocks-status').textContent = data.updatedAt
       ? 'Quotes · ' + time(data.updatedAt) + (Date.now() - data.updatedAt > 3600000 ? ' · Cached' : '') : 'Market data may be delayed';
+    const kinds = new Set((data.rows ?? []).map(row => row.trend?.kind).filter(Boolean));
+    if (kinds.size) byId('world-stocks-status').textContent += kinds.has('session')
+      ? (kinds.has('sampled') ? ' · Session / recent trends' : ' · Session trend') : ' · Recent readings';
     if (!data.symbols?.length) { host.append(note('Add symbols in Settings › Integrations › Quotes.')); return; }
     for (const item of stockRows(data, sortMode)) {
-      const row = el('div', 'world-row');
+      const row = el('div', 'world-row world-stock-row');
       const identity = el('div', 'world-stock-identity');
-      identity.append(el('strong', '', item.symbol));
+      const ticker = el('button', 'world-ticker', item.symbol);
+      ticker.type = 'button';
+      ticker.title = 'Search Google for ' + item.symbol;
+      ticker.setAttribute('aria-label', ticker.title);
+      ticker.addEventListener('click', async () => {
+        try { if (await api.openStockSearch(item.symbol) !== true) status.textContent = 'Stock search unavailable.'; }
+        catch { status.textContent = 'Stock search unavailable.'; }
+      });
+      identity.append(ticker);
       if (item.name !== item.symbol) identity.append(el('small', '', item.name));
-      row.append(identity);
+      row.append(identity, stockSparklineNode(document, item.trend));
       const figure = el('div');
       const price = item.error ? '' : number(item.price);
       figure.append(el('strong', '', price ? (item.currency ? item.currency + ' ' : '') + price : 'Unavailable'));
@@ -84,22 +95,25 @@
       }
     }
   }
-  function news(data) {
-    const host = byId('world-news'); host.replaceChildren();
-    if (!data.length) host.append(note('Add RSS feeds in Settings › Integrations.'));
-    for (const source of data) {
-      host.append(el('h4', '', source.label + ' · ' + sourceStatus(source)));
-      if (!source.rows.length) host.append(note(source.status === 'unavailable' ? 'Feed unavailable' : 'No headlines'));
-      for (const row of source.rows.slice(0, 5)) {
-        const button = el('button', 'world-news-item', row.title);
-        button.type = 'button';
-        button.addEventListener('click', async () => {
-          try { if (!await api.openWorldNews(row.token)) status.textContent = 'Headline no longer available.'; }
-          catch (error) { status.textContent = error.message; }
-        });
-        host.append(button);
-      }
+  function news(sources, headlines = []) {
+    const host = byId('world-news');
+    const offset = host.scrollTop;
+    host.replaceChildren();
+    const unavailable = sources.filter(source => source.status === 'unavailable').length;
+    const stale = sources.filter(source => source.status === 'stale').length;
+    if (!sources.length) host.append(note('Add RSS feeds in Settings › Integrations.'));
+    else if (!headlines.length) host.append(note(unavailable === sources.length ? 'News unavailable' : 'No headlines'));
+    else if (unavailable || stale) host.append(note('Some news sources are unavailable or cached.'));
+    for (const row of headlines) {
+      const button = el('button', 'world-news-item', row.title);
+      button.type = 'button';
+      button.addEventListener('click', async () => {
+        try { if (await api.openWorldNews(row.token) !== true) status.textContent = 'Headline no longer available.'; }
+        catch (error) { status.textContent = error.message; }
+      });
+      host.append(button);
     }
+    host.scrollTop = offset;
   }
   function show(data) {
     if (!data) return;
@@ -110,7 +124,7 @@
     status.textContent = enabled ? '' : 'Enable cards in Settings › Integrations.';
     if (data.boards.stocks) stocks(data.stocks);
     if (data.boards.scores) scores(data.scores);
-    if (data.boards.news) news(data.news);
+    if (data.boards.news) news(data.news, data.headlines);
     if (!selectingChannel) showChannels(data.video);
     if (!data.boards.stocks) sortControl.close();
     if (!data.boards.video) { channelControl.close(); stopVideo(); }

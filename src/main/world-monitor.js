@@ -100,6 +100,15 @@ function bloombergVideo(data, now = Date.now()) {
     && Number.isFinite(when) && when <= now && now - when < 24 * 3600000 ? row.videoId : BLOOMBERG_FALLBACK;
 }
 
+// Keep source health separate from headlines. Undated entries are interleaved
+// in feed order after dated stories, rather than assigning invented dates.
+function mergeNews(sources) {
+  return sources.flatMap(source => source.rows.map((row, index) => ({
+    title: row.title + ' -' + source.label, token: row.token, publishedAt: row.publishedAt ?? null, index,
+  }))).sort((a, b) => (b.publishedAt ?? -Infinity) - (a.publishedAt ?? -Infinity) || a.index - b.index)
+    .map(({ index, ...row }) => row);
+}
+
 class WorldMonitor {
   constructor(file, { fetcher = globalThis.fetch, now = Date.now, openExternal = async () => {} } = {}) {
     this.file = file;
@@ -181,11 +190,11 @@ class WorldMonitor {
       Promise.all((config.boards.news && only.news !== false ? config.news : []).map(async source => {
         const result = await this.sample('news:' + source.url, 300000, async () => entries(await this.request(source.url, 512 * 1024), { ...source, filter: '' }));
         return { label: source.label, status: result.status, updatedAt: result.updatedAt,
-          rows: (result.value ?? []).map(({ title, token }) => ({ title, token })) };
+          rows: (result.value ?? []).map(({ title, token, publishedAt }) => ({ title, token, publishedAt: publishedAt ?? null })) };
       })),
     ]);
     if (config !== this.current) return this.snapshot(only);
-    return { boards: config.boards, scores, news, video: this.videoSummary() };
+    return { boards: config.boards, scores, news, headlines: mergeNews(news), video: this.videoSummary() };
   }
 
   async openNews(token) {
@@ -227,4 +236,4 @@ class WorldMonitor {
   }
 }
 
-module.exports = { WorldMonitor, normalizeWorld, scoreboard, bloombergVideo, LEAGUES };
+module.exports = { WorldMonitor, normalizeWorld, scoreboard, bloombergVideo, LEAGUES, mergeNews };

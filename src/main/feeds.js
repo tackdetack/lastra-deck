@@ -117,6 +117,7 @@ class Feeds {
     this.updatedAt = {};
     this.attemptedAt = {};
     this.marketCaps = new Map();
+    this.quoteSamples = new Map();
     this.raw = readRaw(file);
     if (!this.raw.weather && legacyWeather) {
       const legacy = readJsonSettings(legacyWeather, {
@@ -175,6 +176,7 @@ class Feeds {
 
   setSettings(value = {}) {
     const oldWeather = this.settings().weather;
+    const oldProvider = this.settings().quotes.provider;
     const weather = { provider: provider(value.weather?.provider ?? this.raw.weather?.provider, WEATHER, 'open-meteo'),
       temperatureUnit: temperatureUnit(value.weather?.temperatureUnit ?? oldWeather.temperatureUnit) };
     const quotes = { provider: provider(value.quotes?.provider ?? this.raw.quotes?.provider, QUOTES, 'yahoo') };
@@ -207,6 +209,11 @@ class Feeds {
     writeJsonSettings(this.file, next, { space: 2, failure: 'Could not save Feeds settings.' });
     sealSecrets(this.file, next, ['weatherApiKey', 'quotesApiKey'], this.log);
     this.raw = readRaw(this.file);
+    if (oldProvider !== quotes.provider) {
+      this.quoteSamples.clear();
+      this.readings.quotes = [];
+    }
+    for (const symbol of this.quoteSamples.keys()) if (!quotes.symbols.includes(symbol)) this.quoteSamples.delete(symbol);
     if (weather.provider !== oldWeather.provider || weather.temperatureUnit !== oldWeather.temperatureUnit || (weather.latitude ?? null) !== oldWeather.latitude
       || (weather.longitude ?? null) !== oldWeather.longitude) this.readings.weather = null;
     this.inFlight.clear();
@@ -244,7 +251,7 @@ class Feeds {
       const request = sources[source]().then(value => {
         if (this.raw !== configuration) return;
         const valid = Array.isArray(value) ? value.some(row => !row.error) : value && !value.error;
-        if (valid || !this.updatedAt[source]) this.readings[source] = value;
+        if (valid || !this.updatedAt[source]) this.readings[source] = source === 'quotes' ? this.#quoteTrends(value) : value;
         if (valid) this.updatedAt[source] = Date.now();
         changed = true;
       }).finally(() => { if (this.inFlight.get(source) === request) this.inFlight.delete(source); });
@@ -448,23 +455,47 @@ class Feeds {
     return reports.filter((row) => row.marketCap).sort((a, b) => b.marketCapDate.localeCompare(a.marketCapDate))[0] ?? {};
   }
 
+  #quoteTrends(rows) {
+    const now = Date.now();
+    return rows.map(row => {
+      if (!row.symbol || row.error || !Number.isFinite(row.price) || row.price <= 0) return row;
+      const points = (this.quoteSamples.get(row.symbol) ?? []).filter(point => point.at <= now && now - point.at <= DAY_MS);
+      if (!points.length || now - points.at(-1).at >= 60_000) points.push({ at: now, price: row.price });
+      else points[points.length - 1] = { at: now, price: row.price };
+      const recent = points.slice(-96);
+      this.quoteSamples.set(row.symbol, recent);
+      return row.trend || recent.length < 2 ? row : { ...row, trend: { kind: 'sampled', prices: recent.map(point => point.price) } };
+    });
+  }
+
   async #yahooQuote(symbol) {
     const yahoo = yahooSymbol(symbol);
-    let stats = null;
+    // The chart returns the latest regular-session quote and real intraday closes
+    // in the same request. Avoid a second history request for every watchlist item.
     try {
-      const url = new URL('https://query1.finance.yahoo.com/v7/finance/quote');
-      url.searchParams.set('symbols', yahoo);
-      const response = await this.#yahoo(url);
-      if (response.ok) stats = sessionStats((await response.json())?.quoteResponse?.result?.[0]);
-    } catch { stats = null; }
-    if (stats?.price == null) {
       const url = new URL(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahoo)}`);
       url.searchParams.set('range', '1d');
-      url.searchParams.set('interval', '1d');
+      url.searchParams.set('interval', '5m');
+      url.searchParams.set('includePrePost', 'false');
       const response = await this.#yahoo(url);
-      if (!response.ok) throw new Error(`Yahoo Finance has no price for ${symbol}.`);
-      stats = sessionStats((await response.json())?.chart?.result?.[0]?.meta);
-    }
+      if (response.ok) {
+        const chart = (await response.json())?.chart?.result?.[0];
+        const stats = sessionStats(chart?.meta);
+        if (stats.price != null) {
+          const candles = chart?.indicators?.quote?.[0];
+          const validPrices = values => Array.isArray(values) ? values.filter(value => Number.isFinite(value) && value > 0) : [];
+          const prices = validPrices(candles?.close).slice(-96);
+          const open = validPrices(candles?.open), high = validPrices(candles?.high), low = validPrices(candles?.low);
+          return { symbol, ...stats, open: stats.open ?? open[0] ?? null,
+            high: stats.high ?? (high.length ? Math.max(...high) : null), low: stats.low ?? (low.length ? Math.min(...low) : null),
+            ...(prices.length > 1 ? { trend: { kind: 'session', prices } } : {}) };
+        }
+      }
+    } catch { /* The existing quote endpoint remains a fallback. */ }
+    const url = new URL('https://query1.finance.yahoo.com/v7/finance/quote');
+    url.searchParams.set('symbols', yahoo);
+    const response = await this.#yahoo(url);
+    const stats = response.ok ? sessionStats((await response.json())?.quoteResponse?.result?.[0]) : null;
     if (stats?.price == null) throw new Error(`Yahoo Finance has no price for ${symbol}.`);
     return { symbol, ...stats };
   }
