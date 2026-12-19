@@ -70,8 +70,8 @@
     'market-watch': information('Stock watchlist', 'Market quotes', 'Watch prices and daily percentage moves in your saved watchlist.',
       'Add stocks in Settings → Market data.', { count: { label: 'Stocks', value: 8, min: 1, max: 24 },
         order: { label: 'Sort', value: 'watchlist', choices: { watchlist: 'Watchlist order', name: 'Name A to Z', symbol: 'Ticker A to Z', gainers: 'Biggest gainers', losers: 'Biggest losers' } } }),
-    'sports-scores': information('Sports scores', 'World Monitor', 'Show live and scheduled games for selected leagues and teams.',
-      'Enable sports and choose leagues in Settings → World Monitor.', { count: { label: 'Games', value: 5, min: 1, max: 12 } }),
+    'sports-scores': information('Sports scores', 'World Monitor', 'Show live scores, schedules and sports news for selected leagues and teams.',
+      'Enable sports and choose leagues in Settings → World Monitor.', { count: { label: 'Games', value: 5, min: 1, max: 60 } }),
     'world-news': information('World news', 'World Monitor', 'Show headlines from your configured news sources.',
       'Enable news and choose RSS feeds in Settings → World Monitor.', { count: { label: 'Headlines', value: 5, min: 1, max: 12 } }),
     'live-tv': {

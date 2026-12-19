@@ -37,8 +37,7 @@
   };
   const note = text => el('p', 'world-note', text);
   const time = value => value ? new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
-  const sourceStatus = source => source.status === 'unavailable' ? 'Unavailable'
-    : source.status === 'stale' ? 'Cached · ' + time(source.updatedAt) : 'Updated ' + time(source.updatedAt);
+  const sportsBoard = window.LastraSportsBoard?.create(document, byId('world-scores'), { open: token => api.openWorldNews(token) });
   const number = value => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 }) : '';
   function stocks(data) {
     const host = byId('world-stocks');
@@ -76,25 +75,6 @@
     }
     host.scrollTop = offset;
   }
-  function scores(data) {
-    const host = byId('world-scores'); host.replaceChildren();
-    if (!data.length) host.append(note('Choose leagues in Settings › Integrations.'));
-    for (const league of data) {
-      host.append(el('h4', '', league.league + ' · ' + sourceStatus(league)));
-      if (!league.games.length) host.append(note(league.status === 'unavailable' ? 'Scores unavailable' : 'No matching games today'));
-      for (const game of league.games) {
-        const row = el('div', 'world-game');
-        row.dataset.live = String(game.state === 'in');
-        for (const side of [game.away, game.home]) {
-          const team = el('div', 'world-team');
-          team.append(el('span', '', side.name), el('strong', '', side.score));
-          row.append(team);
-        }
-        row.append(note(game.status));
-        host.append(row);
-      }
-    }
-  }
   function news(sources, headlines = []) {
     const host = byId('world-news');
     const offset = host.scrollTop;
@@ -123,7 +103,8 @@
     for (const card of panel.querySelectorAll('[data-board]')) card.hidden = !data.boards[card.dataset.board];
     status.textContent = enabled ? '' : 'Enable cards in Settings › Integrations.';
     if (data.boards.stocks) stocks(data.stocks);
-    if (data.boards.scores) scores(data.scores);
+    if (data.boards.scores) sportsBoard?.draw(data.sports);
+    sportsBoard?.setVisible(Boolean(data.boards.scores && visible() && !stage.inert && !document.querySelector('dialog[open]')));
     if (data.boards.news) news(data.news, data.headlines);
     if (!selectingChannel) showChannels(data.video);
     if (!data.boards.stocks) sortControl.close();
@@ -203,6 +184,7 @@
     } else if (timer === null) {
       void refresh(); timer = setInterval(refresh, 60000);
     }
+    sportsBoard?.setVisible(Boolean(latest?.boards.scores && visible() && !stage.inert && !document.querySelector('dialog[open]')));
     if (!videoVisible()) stopVideo();
   }
   function setOpen(open) {
