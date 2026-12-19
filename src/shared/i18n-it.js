@@ -14,6 +14,7 @@
     "Market data and weather": "Dati di mercato e meteo",
     "Custom data sources": "Fonti dati personalizzate",
     "Stock watchlist": "Lista titoli",
+    "Stock search unavailable": "Ricerca del titolo non disponibile",
     "Sports scores": "Risultati sportivi",
     "World news": "Notizie dal mondo",
     "Market price alerts": "Avvisi di prezzo",
