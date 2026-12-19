@@ -2325,8 +2325,13 @@ function registerIpc({windows,workspaces}) {
     await shell.openExternal(url);
     return true;
   });
-  deck('world-monitor:news:open', token => navigation.current.view === 'world-monitor' && deckViewAllowed('world-monitor')
-    ? worldMonitor.openNews(token) : false);
+  deck('world-monitor:news:open', token => {
+    if (navigation.current.view === 'world-monitor' && deckViewAllowed('world-monitor')) return worldMonitor.openNews(token);
+    const profile = store.current;
+    const sportsWidget = navigation.current.view === 'keys' && [ ...(pages.current(profile).widgets ?? []), ...(profile.bar?.widgets ?? []),
+      ...(profile.sidebar?.mode === 'widgets' ? profile.sidebar.widgets : []) ].some(item => item.type === 'sports-scores');
+    return sportsWidget ? worldMonitor.openNews(token, true) : false;
+  });
   deck('world-monitor:video', async (action, bounds) => {
     if (typeof action === 'string' && action.startsWith('widget-')) return worldWidgetVideo(action, bounds);
     if (action === 'stop') {

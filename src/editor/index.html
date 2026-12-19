@@ -760,14 +760,41 @@
           <label class="field">Thresholds<textarea name="alerts" rows="4" maxlength="2400" spellcheck="false" placeholder="SYMBOL | above | 100"></textarea></label>
           <p class="muted">Optional. One rule per line as SYMBOL | above or below | price in the quote's currency. Up to 24 rules. Alerts appear in the Lastra Apps → Alerts inbox when a fresh received quote meets the threshold. Quotes may be delayed; this is not a trading or real-time notification system.</p>
           <h4 id="world-monitor-scores-heading" tabindex="-1">Sports scores</h4>
-          <p class="muted">ESPN scoreboard data. Choose leagues and optionally filter to team abbreviations.</p>
+          <p class="muted">ESPN scores, schedules and sports news. No API key required.</p>
+          <label class="field">Sports feed content<select name="sportsMode"><option value="combined">Alternate scores and sports news</option><option value="scores">Scores and schedule only</option><option value="news">Sports news only</option></select></label>
           <div class="feeds-toggles">
             <label class="check"><input type="checkbox" name="league" value="NFL">NFL</label>
             <label class="check"><input type="checkbox" name="league" value="NBA">NBA</label>
             <label class="check"><input type="checkbox" name="league" value="MLB">MLB</label>
             <label class="check"><input type="checkbox" name="league" value="NHL">NHL</label>
+            <label class="check"><input type="checkbox" name="league" value="WNBA">WNBA</label>
+            <label class="check"><input type="checkbox" name="league" value="NCAAF">NCAA Football</label>
+            <label class="check"><input type="checkbox" name="league" value="NCAAM">NCAA Men’s Basketball</label>
+            <label class="check"><input type="checkbox" name="league" value="NCAAW">NCAA Women’s Basketball</label>
+            <label class="check"><input type="checkbox" name="league" value="MLS">MLS</label>
+            <label class="check"><input type="checkbox" name="league" value="EPL">Premier League</label>
+            <label class="check"><input type="checkbox" name="league" value="UCL">Champions League</label>
           </div>
-          <label class="field">Favorite teams (optional)<input name="teams" placeholder="NYG, NYJ, NYK, NYY" maxlength="270" autocomplete="off" spellcheck="false"></label>
+          <label class="field">Favorite teams (optional)<input name="teams" placeholder="NYG, NYJ, NY Knicks, Yankees" maxlength="1850" autocomplete="off" spellcheck="false"></label>
+          <p class="muted">Separate team names or abbreviations with commas. Favorites appear first within each game status.</p>
+          <div class="feeds-toggles">
+            <label class="check"><input type="checkbox" name="onlyFavorites">Only show favorite teams</label>
+            <label class="check"><input type="checkbox" name="showLive">Live games</label>
+            <label class="check"><input type="checkbox" name="showUpcoming">Upcoming games</label>
+            <label class="check"><input type="checkbox" name="showFinal">Final scores</label>
+            <label class="check"><input type="checkbox" name="showAlerts">In-widget game alerts</label>
+            <label class="check"><input type="checkbox" name="autoScroll">Auto-scroll sports pages</label>
+          </div>
+          <div class="deck-settings-fields">
+            <label class="field">Days ahead<input type="number" name="sportsDays" min="1" max="7" required></label>
+            <label class="field">Score refresh (minutes)<input type="number" name="sportsRefresh" min="1" max="10" required></label>
+            <label class="field">Maximum games<input type="number" name="maxGames" min="1" max="60" required></label>
+            <label class="field">Maximum sports headlines<input type="number" name="maxSportsNews" min="1" max="20" required></label>
+            <label class="field">Scroll speed (px/s)<input type="number" name="sportsScrollSpeed" min="3" max="100" required></label>
+            <label class="field">Minimum page duration (seconds)<input type="number" name="sportsPageSeconds" min="5" max="120" required></label>
+            <label class="field">Sports font size (0 = automatic)<input type="number" name="sportsFontSize" min="0" max="36" required></label>
+          </div>
+          <p class="muted">Sports headlines refresh every 30 minutes. The combined feed switches pages after scrolling through the list.</p>
           <h4 id="world-monitor-news-heading" tabindex="-1">News feeds</h4>
           <label class="field">RSS or Atom sources<textarea name="sources" rows="5" maxlength="18000" spellcheck="false"></textarea></label>
           <p class="muted">One source per line as Name | https://feed-url. Up to 8 public HTTPS feeds.</p>
@@ -1487,6 +1514,7 @@
   <script src="../shared/stats-chart.js"></script>
   <script src="../renderer/widget-components.js"></script>
   <script src="../shared/stock-sort.js"></script>
+  <script src="../renderer/sports-board.js"></script>
   <script src="../renderer/widget-info.js"></script>
   <script src="../renderer/widget-composition.js"></script>
   <script src="../renderer/audio-fader.js"></script>

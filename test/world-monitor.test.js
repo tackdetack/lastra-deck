@@ -52,7 +52,7 @@ test('scores and RSS fetch only enabled sources, share in-flight requests, cache
       assert.match(address, /basketball\/nba/);
       return new Response(JSON.stringify({ events: [game()] }));
     } });
-  world.set({ leagues: ['NBA'], teams: ['NYK'], news: [{ label: 'News', url }], boards: { video: false } });
+  world.set({ leagues: ['NBA'], teams: ['NYK'], sports: { mode: 'scores' }, news: [{ label: 'News', url }], boards: { video: false } });
   const [data] = await Promise.all([world.snapshot(), world.snapshot()]);
   assert.equal(count, 2);
   assert.equal(data.scores[0].games[0].home.team, 'NYK');
@@ -200,4 +200,85 @@ test('sparklines use real values, remain flat for unchanged prices, and search o
   assert.equal(stockSearchUrl('AAPL.US', ['AAPL.US']), 'https://www.google.com/search?q=AAPL%20stock');
   assert.equal(stockSearchUrl('MSFT', ['AAPL']), null);
   assert.equal(stockSearchUrl('https://example.org', ['https://example.org']), null);
+});
+
+test('sports settings preserve legacy favorite filtering and enable the full AmbientHQ league list', () => {
+  assert.deepEqual(normalizeWorld().leagues, ['NFL', 'NBA', 'MLB', 'NHL']);
+  assert.equal(normalizeWorld({ teams: ['NYK'] }).sports.onlyFavorites, true);
+  const saved = normalizeWorld({ leagues: ['WNBA', 'NCAAF', 'NCAAM', 'NCAAW', 'MLS', 'EPL', 'UCL'],
+    teams: ['New York Knicks', 'NYR'], sports: { onlyFavorites: false, days: 99, refresh: 0, maxGames: 90, fontSize: -1 } });
+  assert.equal(saved.leagues.length, 7);
+  assert.deepEqual(saved.teams, ['NEW YORK KNICKS', 'NYR']);
+  assert.equal(saved.sports.onlyFavorites, false);
+  assert.deepEqual([saved.sports.days, saved.sports.refresh, saved.sports.maxGames, saved.sports.fontSize], [7, 1, 60, 0]);
+});
+
+test('sports fetch date range with fallback, rank games across leagues, cache news and generate actual score alerts', async t => {
+  let now = Date.parse('2026-12-18T18:00:00Z'), score = '86';
+  const requests = [], opened = [];
+  const event = (id, state, team, at) => {
+    const base = game(team, state);
+    base.id = id; base.date = at;
+    base.competitions[0].competitors[0].score = score;
+    base.competitions[0].competitors[0].team.displayName = team === 'NYK' ? 'New York Knicks' : team;
+    base.competitions[0].competitors[0].team.logo = 'https://a.espncdn.com/i/teamlogos/nba/500/ny.png';
+    base.links = [{ rel: ['summary'], href: 'https://www.espn.com/nba/game/_/gameId/' + id }];
+    return base;
+  };
+  const world = new WorldMonitor(path.join(tempDir(t), 'sports.json'), { now: () => now, openExternal: async url => opened.push(url),
+    fetcher: async address => {
+      requests.push(address);
+      const league = address.includes('basketball/nba') ? 'NBA' : 'NHL';
+      if (address.includes('/news?')) return new Response(JSON.stringify({ articles: [
+        { headline: 'Latest report', published: '2026-12-18T17:00:00Z', links: { web: { href: 'https://www.espn.com/story/latest' } } },
+        { headline: 'Untrusted link', published: '2026-12-18T16:00:00Z', links: { web: { href: 'https://not-espn.invalid/story' } } },
+      ] }));
+      if (league === 'NBA' && /dates=\d+-\d+/.test(address)) return new Response('Range unavailable', { status: 503 });
+      const events = league === 'NBA' ? [event('one', 'in', 'NYK', '2026-12-18T17:00:00Z'), event('two', 'post', 'LAL', '2026-12-17T20:00:00Z')]
+        : [event('three', 'pre', 'NYR', '2026-12-19T19:00:00Z')];
+      return new Response(JSON.stringify({ events }));
+    } });
+  world.set({ boards: { news: false, video: false }, leagues: ['NHL', 'NBA'], teams: ['New York Knicks'],
+    sports: { onlyFavorites: false, mode: 'combined' } });
+  const [first, second] = await Promise.all([world.snapshot(), world.snapshot()]);
+  assert.equal(requests.filter(url => url.includes('/scoreboard')).length, 3);
+  assert.equal(requests.filter(url => url.includes('/news?')).length, 2);
+  assert.deepEqual(first.sports.games.map(row => row.state), ['in', 'pre', 'post']);
+  assert.deepEqual(second.sports.games.map(row => row.id), first.sports.games.map(row => row.id));
+  assert.equal(first.sports.games[0].favorite, true);
+  assert.equal(first.sports.games[0].home.logo, 'https://a.espncdn.com/i/teamlogos/nba/500/ny.png');
+  assert.equal(first.sports.games[1].home.score, '');
+  assert.equal(first.sports.sources.find(source => source.league === 'NBA').limitedRange, true);
+  assert.equal(first.sports.headlines.length, 2, 'identical syndicated reports deduplicated');
+  assert.equal(first.sports.headlines[0].url, undefined, 'raw article URL remains in main process');
+  assert.equal(first.sports.headlines[1].token, undefined, 'untrusted URL not actionable');
+  assert.equal(await world.openNews(first.sports.headlines[0].token, true), true);
+  assert.equal(await world.openNews('unknown', true), false);
+  assert.equal(opened[0], 'https://www.espn.com/story/latest');
+  assert.deepEqual(first.sports.alerts, [], 'no fake initial alerts');
+  now += 60000; score = '90';
+  const updated = await world.snapshot();
+  assert.equal(updated.sports.alerts[0].status, 'Score update');
+  assert.equal(requests.filter(url => url.includes('/news?')).length, 2, 'news has separate 30-minute cache');
+  world.set({ boards: { news: false, video: false }, leagues: ['NBA'], teams: ['NYK'], sports: { mode: 'scores', onlyFavorites: true } });
+  const filtered = await world.snapshot();
+  assert.deepEqual(filtered.sports.games.map(row => row.home.team), ['NYK']);
+  assert.deepEqual(filtered.sports.headlines, []);
+});
+
+test('sports all configured leagues are allowed, requests are bounded, and disabled sports do not fetch', async t => {
+  let active = 0, maximum = 0, requests = 0;
+  const world = new WorldMonitor(path.join(tempDir(t), 'sports.json'), { fetcher: async address => {
+    requests++; maximum = Math.max(maximum, ++active);
+    await new Promise(resolve => setImmediate(resolve));
+    active--;
+    return new Response(JSON.stringify(address.includes('/news?') ? { articles: [] } : { events: [] }));
+  } });
+  world.set({ boards: { news: false, video: false }, leagues: Object.keys(require('../src/main/world-monitor').LEAGUES) });
+  await world.snapshot();
+  assert.equal(requests, 22);
+  assert.equal(maximum, 4);
+  world.set({ boards: { scores: false, news: false, video: false } });
+  await world.snapshot();
+  assert.equal(requests, 22);
 });

@@ -25,6 +25,16 @@ window.bindLastraWorldMonitor = function bindLastraWorldMonitor(api) {
     boards.forEach(board => { fields[board].checked = settings.boards[board]; });
     leagues.forEach(league => { league.checked = settings.leagues.includes(league.value); });
     fields.teams.value = settings.teams.join(', ');
+    const sports = settings.sports;
+    fields.sportsMode.value = sports.mode;
+    for (const field of ['onlyFavorites', 'showLive', 'showFinal', 'showUpcoming', 'showAlerts', 'autoScroll']) fields[field].checked = sports[field];
+    fields.sportsDays.value = sports.days;
+    fields.sportsRefresh.value = sports.refresh;
+    fields.maxGames.value = sports.maxGames;
+    fields.maxSportsNews.value = sports.maxNews;
+    fields.sportsScrollSpeed.value = sports.scrollSpeed;
+    fields.sportsPageSeconds.value = sports.pageSeconds;
+    fields.sportsFontSize.value = sports.fontSize;
     fields.alerts.value = settings.alerts.map(({ symbol, direction, price }) => symbol + ' | ' + direction + ' | ' + price).join('\n');
     fields.sources.value = settings.news.map(({ label, url }) => label + ' | ' + url).join('\n');
     fields.source.value = settings.video.source;
@@ -70,7 +80,12 @@ window.bindLastraWorldMonitor = function bindLastraWorldMonitor(api) {
       });
       const next = { boards: Object.fromEntries(boards.map(board => [board, fields[board].checked])),
         leagues: leagues.filter(league => league.checked).map(league => league.value),
-        teams: fields.teams.value.toUpperCase().split(/[\s,]+/).filter(Boolean), news, alerts,
+        teams: fields.teams.value.split(/[,\n]/).map(team => team.trim()).filter(Boolean), news, alerts,
+        sports: { mode: fields.sportsMode.value,
+          ...Object.fromEntries(['onlyFavorites', 'showLive', 'showFinal', 'showUpcoming', 'showAlerts', 'autoScroll'].map(field => [field, fields[field].checked])),
+          days: Number(fields.sportsDays.value), refresh: Number(fields.sportsRefresh.value), maxGames: Number(fields.maxGames.value),
+          maxNews: Number(fields.maxSportsNews.value), scrollSpeed: Number(fields.sportsScrollSpeed.value),
+          pageSeconds: Number(fields.sportsPageSeconds.value), fontSize: Number(fields.sportsFontSize.value) },
         video: { source: fields.source.value, name: fields.videoName.value, url: fields.videoUrl.value, autoplay: fields.autoplay.checked, channels } };
       show(await api.setWorldMonitor(next));
       report('World Monitor saved.');

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; frame-src 'self';">
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://a.espncdn.com; media-src blob:; font-src 'self'; frame-src 'self';">
   <title>Lastra</title>
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="activity-profile.css">
@@ -679,8 +679,7 @@
           <div id="world-stocks" class="world-list"></div>
         </article>
         <article class="world-card" data-board="scores">
-          <h3>Sports scores</h3><p class="world-note">ESPN scoreboard</p>
-          <div id="world-scores" class="world-list"></div>
+          <div id="world-scores"></div>
         </article>
         <article class="world-card" data-board="news">
           <h3>News</h3><p class="world-note">RSS headlines · Tap to read</p>
@@ -1009,6 +1008,7 @@
   <script src="now-playing.js"></script>
   <script src="player-wave.js"></script>
   <script src="../shared/stock-sort.js"></script>
+  <script src="sports-board.js"></script>
   <script src="widget-info.js"></script>
   <script src="media-frames.js"></script>
   <script src="touch-tools.js"></script>

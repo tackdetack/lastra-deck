@@ -42,12 +42,10 @@
           change: !item.error && Number.isFinite(item.change) ? (item.change > 0 ? '+' : '') + fmt(item.change) + '%' : '',
           direction: item.change > 0 ? 'up' : item.change < 0 ? 'down' : 'flat' })) } : { title, value: t('Add stock symbols in Market data') };
     }
-    if (type === 'sports-scores' || type === 'world-news') {
-      const sports = type === 'sports-scores';
-      const sources = sports ? sample.scores : sample.news;
+    if (type === 'world-news') {
+      const sources = sample.news;
       if (!sources?.length) return { title, value: t('Configure World Monitor') };
-      const rows = sports ? sources.flatMap(source => source.games.map(game => ({ title: game.away.team + ' ' + game.away.score + ' · ' + game.home.team + ' ' + game.home.score + ' · ' + game.status })))
-        : (sample.headlines ?? []).map(row => ({ title: row.title }));
+      const rows = (sample.headlines ?? []).map(row => ({ title: row.title }));
       return { title, stale: sources.some(source => source.status === 'stale'),
         ...(rows.length ? { rows: rows.slice(0, settings.count) } : { value: t(sources.every(source => source.status === 'unavailable') ? 'Unavailable' : 'No matching entries') }) };
     }
@@ -217,7 +215,21 @@
     } };
   }
 
+  function sportsCard(settings, preview) {
+    const root = element('article', 'lastra-widget widget-info widget-sports');
+    const board = window.LastraSportsBoard.create(document, root, { preview, compact: true, maxItems: settings.count,
+      open: token => api.openWorldNews(token) });
+    let stop;
+    const draw = sample => { if (sample?.sports) board.draw(sample.sports); };
+    return { root, draw, setVisible(value) {
+      board.setVisible(value);
+      if (value && !stop && !preview) stop = topic('sports-scores', settings).subscribe(draw);
+      if (!value) { stop?.(); stop = undefined; }
+    } };
+  }
+
   function card({ type, settings }, preview = false) {
+    if (type === 'sports-scores') return sportsCard(settings, preview);
     if (type === 'simhub') return telemetry(settings, preview);
     if (type === 'next-event') return agendaCard(settings, preview);
     const root = element('article', 'lastra-widget widget-info');
@@ -290,7 +302,10 @@
         { title: 'Planning', startAt: now + 6300000, endAt: now + 8100000 },
       ] },
       'market-watch': { symbols: ['AAPL','MSFT','NVDA'], rows: [{ symbol: 'AAPL', price: 100, change: 1.2, trend: { kind: 'session', prices: [98, 98.5, 98.2, 99, 100] } }, { symbol: 'MSFT', price: 200, change: -0.5, trend: { kind: 'session', prices: [202, 201, 201.5, 200.4, 200] } }, { symbol: 'NVDA', price: 125, change: 0, trend: { kind: 'session', prices: [125, 124, 126, 125] } }], updatedAt: now },
-      'sports-scores': { scores: [{ status: 'ready', games: [{ away: { team: 'NYK', score: '101' }, home: { team: 'BOS', score: '98' }, status: 'Q4' }] }] },
+      'sports-scores': { sports: { settings: { mode: 'combined', pageSeconds: 15, scrollSpeed: 22, autoScroll: true, fontSize: 0 },
+        sources: [{ status: 'ready' }], newsSources: [{ status: 'ready' }], alerts: [],
+        games: [{ league: 'NBA', away: { team: 'NYK', score: '101' }, home: { team: 'BOS', score: '98' }, status: 'Q4', state: 'in', date: now }],
+        headlines: [{ league: 'NBA', title: 'Around the league', publishedAt: now }] } },
       'world-news': { news: [{ label: 'Sample news', status: 'ready', rows: [] }], headlines: [{ title: 'Market opening briefing -Sample news' }, { title: 'Technology news -Sample news' }] },
       'air-quality': { label: 'Torino', eu: 24, us: 42 }, 'json-value': { label: 'Slot ' + settings.slot, value: '38%' },
       'feed-list': { label: 'Slot ' + settings.slot, rows: ['Release notes', 'New episode', 'Weekly update'].map(title => ({ title, token: 'sample' })) },

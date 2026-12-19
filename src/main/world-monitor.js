@@ -7,12 +7,12 @@ const { isPrivateHost } = require('./private-host');
 const { normalizeEntry } = require('./web-embed-config');
 const { normalizeMarketAlerts } = require('./market-alerts');
 
-const LEAGUES = Object.freeze({ NFL: 'football/nfl', NBA: 'basketball/nba', MLB: 'baseball/mlb', NHL: 'hockey/nhl' });
+const { LEAGUES, LABELS, DEFAULT_LEAGUES, normalizeSports, scoreboard, fetchScoreboard, parseSportsNews, sportsAlerts, sportsView, stripLink } = require('./sports');
 const BOARDS = ['stocks', 'scores', 'news', 'video'];
 const BLOOMBERG_CHANNEL = 'UCIALMKvObZNtJ6AmdCLP7Lg';
 const BLOOMBERG_FALLBACK = 'QB5BNdBFujE';
 const DEFAULT_WORLD = {
-  version: 1, boards: { stocks: true, scores: true, news: true, video: true }, leagues: Object.keys(LEAGUES), teams: [],
+  version: 1, boards: { stocks: true, scores: true, news: true, video: true }, leagues: DEFAULT_LEAGUES, teams: [],
   news: [{ label: 'BBC World', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
     { label: 'BBC Business', url: 'https://feeds.bbci.co.uk/news/business/rss.xml' },
     { label: 'BBC Technology', url: 'https://feeds.bbci.co.uk/news/technology/rss.xml' }],
@@ -33,8 +33,8 @@ function normalizeWorld(raw = {}) {
   const leagues = raw.leagues ?? DEFAULT_WORLD.leagues;
   if (!Array.isArray(leagues) || leagues.some(league => !Object.hasOwn(LEAGUES, league))) throw Error('Choose supported sports leagues.');
   const teams = raw.teams ?? [];
-  if (!Array.isArray(teams) || teams.length > 30 || teams.some(team => typeof team !== 'string' || !/^[A-Z0-9]{2,8}$/i.test(team))) {
-    throw Error('Enter team abbreviations such as NYK or NYG (up to 30).');
+  if (!Array.isArray(teams) || teams.length > 30 || teams.some(team => typeof team !== 'string' || !/^[\p{L}\p{N}.’' -]{2,60}$/u.test(team.trim()))) {
+    throw Error('Enter team names or abbreviations such as NYK or NYG (up to 30).');
   }
   const news = raw.news ?? DEFAULT_WORLD.news;
   if (!Array.isArray(news) || news.length > 8) throw Error('Use up to eight RSS or Atom feeds.');
@@ -65,32 +65,8 @@ function normalizeWorld(raw = {}) {
     return { source: 'youtube', name: label, url: entry.external };
   });
   if (new Set(channels.map(item => item.url)).size !== channels.length) throw Error('Enter unique live video URLs.');
-  return { version: 1, boards, leagues: [...new Set(leagues)], teams: [...new Set(teams.map(team => team.toUpperCase()))],
+  return { version: 1, boards, leagues: [...new Set(leagues)], teams: [...new Set(teams.map(team => team.trim().toUpperCase()))], sports: normalizeSports(raw.sports, teams.length > 0),
     news: sources, alerts: normalizeMarketAlerts(raw.alerts), video: { source: video.source, name, url, autoplay: video.autoplay === true, channels } };
-}
-
-function scoreboard(data, teams = []) {
-  if (!Array.isArray(data?.events)) throw Error('Invalid scoreboard.');
-  return data.events.slice(0, 120).flatMap(event => {
-    const game = event?.competitions?.[0];
-    const competitors = game?.competitors;
-    if (!Array.isArray(competitors) || competitors.length !== 2) return [];
-    const status = game.status ?? event.status;
-    const state = status?.type?.state;
-    if (!['pre', 'in', 'post'].includes(state)) return [];
-    const side = key => {
-      const competitor = competitors.find(team => team.homeAway === key);
-      const team = clean(competitor?.team?.abbreviation, 8);
-      const score = competitor?.score;
-      return team ? { team, name: clean(competitor?.team?.shortDisplayName, 50) || team,
-        score: state !== 'pre' && /^[\d]{1,4}$/.test(String(score)) ? String(score) : '' } : null;
-    };
-    const home = side('home'), away = side('away');
-    if (!home || !away || (teams.length && !teams.includes(home.team.toUpperCase()) && !teams.includes(away.team.toUpperCase()))) return [];
-    const date = Date.parse(event.date);
-    return [{ home, away, state, status: clean(status?.type?.shortDetail, 55) || (state === 'post' ? 'Final' : state === 'in' ? 'In progress' : 'Scheduled'),
-      date: Number.isFinite(date) ? date : null }];
-  }).sort((a, b) => Number(b.state === 'in') - Number(a.state === 'in')).slice(0, 24);
 }
 
 function bloombergVideo(data, now = Date.now()) {
@@ -120,6 +96,10 @@ class WorldMonitor {
       return normalizeWorld(data);
     }, fallback: () => normalizeWorld() });
     this.cache = new Map();
+    this.previousSports = new Map();
+    this.sportsActive = 0;
+    this.sportsQueue = [];
+    this.sportsUpdates = [];
     this.selectedVideo = 0;
   }
 
@@ -130,6 +110,8 @@ class WorldMonitor {
     writeJsonSettings(this.file, next, { space: 2, failure: 'Could not save World Monitor settings.' });
     this.current = next;
     this.cache.clear();
+    this.previousSports.clear();
+    this.sportsUpdates = [];
     this.selectedVideo = 0;
     return next;
   }
@@ -160,6 +142,17 @@ class WorldMonitor {
     return readResponseText(response, limit);
   }
 
+  async sportsRequest(url, limit) {
+    if (this.sportsActive >= 4) await new Promise(resolve => this.sportsQueue.push(resolve));
+    else this.sportsActive++;
+    try { return await this.request(url, limit); }
+    finally {
+      const next = this.sportsQueue.shift();
+      if (next) next();
+      else this.sportsActive--;
+    }
+  }
+
   async sample(key, interval, read) {
     let item = this.cache.get(key);
     if (!item) { item = { attempted: -Infinity }; this.cache.set(key, item); }
@@ -179,13 +172,28 @@ class WorldMonitor {
 
   async snapshot(only = {}) {
     const config = this.current;
-    const [scores, news] = await Promise.all([
-      Promise.all((config.boards.scores && only.scores !== false ? config.leagues : []).map(async league => {
-        const result = await this.sample('sports:' + league, 60000, async () => {
-          const data = JSON.parse(await this.request('https://site.api.espn.com/apis/site/v2/sports/' + LEAGUES[league] + '/scoreboard?limit=100'));
-          return scoreboard(data, config.teams);
+    const sportsEnabled = config.boards.scores && only.scores !== false;
+    const [scores, sportsNews, news] = await Promise.all([
+      Promise.all((sportsEnabled && config.sports.mode !== 'news' ? config.leagues : []).map(async league => {
+        const result = await this.sample('sports:' + league, config.sports.refresh * 60000, async () => {
+          const value = await fetchScoreboard((url, limit) => this.sportsRequest(url, limit), league, this.now(), config.sports.days);
+          if (this.current === config) {
+            const now = this.now();
+            this.sportsUpdates = [...sportsAlerts(this.previousSports.get(league), value.games, now), ...this.sportsUpdates]
+              .filter(alert => now - alert.at < 7200000).slice(0, 40);
+            this.previousSports.set(league, value.games);
+          }
+          return value;
         });
-        return { league, status: result.status, updatedAt: result.updatedAt, games: result.value ?? [] };
+        return { league, label: LABELS[league], status: result.status, updatedAt: result.updatedAt,
+          limitedRange: result.value?.limitedRange ?? false, games: result.value?.games ?? [] };
+      })),
+      Promise.all((sportsEnabled && config.sports.mode !== 'scores' ? config.leagues : []).map(async league => {
+        const result = await this.sample('sports-news:' + league, 1800000, async () => {
+          const data = JSON.parse(await this.sportsRequest('https://site.api.espn.com/apis/site/v2/sports/' + LEAGUES[league] + '/news?limit=20', 2 * 1024 * 1024));
+          return parseSportsNews(data, league);
+        });
+        return { league, label: LABELS[league], status: result.status, updatedAt: result.updatedAt, articles: result.value ?? [] };
       })),
       Promise.all((config.boards.news && only.news !== false ? config.news : []).map(async source => {
         const result = await this.sample('news:' + source.url, 300000, async () => entries(await this.request(source.url, 512 * 1024), { ...source, filter: '' }));
@@ -194,11 +202,24 @@ class WorldMonitor {
       })),
     ]);
     if (config !== this.current) return this.snapshot(only);
-    return { boards: config.boards, scores, news, headlines: mergeNews(news), video: this.videoSummary() };
+    return { boards: config.boards, scores: scores.map(source => ({ ...source, games: source.games.map(stripLink) })),
+      sports: sportsView(scores, sportsNews, this.sportsUpdates, config, this.now()), news, headlines: mergeNews(news), video: this.videoSummary() };
   }
 
-  async openNews(token) {
-    if (!this.current.boards.news || typeof token !== 'string') return false;
+  async openNews(token, sportsOnly = false) {
+    if (typeof token !== 'string') return false;
+    if (this.current.boards.scores) {
+      for (const league of this.current.leagues) {
+        for (const key of ['sports:' + league, 'sports-news:' + league]) {
+          const item = this.cache.get(key);
+          if (!item?.value || this.now() - item.updatedAt > 3600000) continue;
+          const rows = Array.isArray(item.value) ? item.value : item.value.games;
+          const row = rows.find(row => row.token === token && row.url);
+          if (row) { await this.openExternal(row.url); return true; }
+        }
+      }
+    }
+    if (sportsOnly || !this.current.boards.news) return false;
     for (const source of this.current.news) {
       const item = this.cache.get('news:' + source.url);
       const row = item?.value?.find(row => row.token === token);
