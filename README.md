@@ -1,5 +1,46 @@
 # Lastra
 
+## About this custom fork
+
+This is an independently maintained Windows-focused fork of [FabioRM/lastra-deck](https://github.com/FabioRM/lastra-deck), tailored to turn the CORSAIR XENEON EDGE into a personal productivity and information command center. It builds on the original Lastra project while adding finer control over page layouts, background application controls, and customizable dashboards.
+
+### Custom additions
+
+**Deck layout and navigation**
+- **Fixed grid positioning:** Place buttons and widgets in exact cells, preserve empty spaces, and prevent automatic rearrangement. Fixed-grid pages also omit the automatically inserted editing shortcuts.
+- **Drag-and-drop widgets:** Move widgets directly in the graphical profile editor while preserving their size and configuration.
+- **Custom sidebar:** Replace the default CPU, memory and GPU readings with a configurable 4 × 2 widget grid. Start with 1 × 1 tiles and explicitly expand widgets across multiple cells.
+- **More usable touch space:** Move the clock and date into the compact toolbar, remove the sidebar microphone slider and push-to-talk tile, and retain the speaker volume slider, mixer access and global mute controls.
+- **Simplified navigation:** Hide optional views and pets without deleting their settings, and access World Monitor from a dedicated navigation button.
+- **Dashboard builder:** Create editable fixed-grid dashboards from nine starter layouts. Additional independent activity profiles include Focus, Markets, Music, Development, Presentation and Personal.
+
+**Productivity and application integrations**
+- **Microsoft Teams:** Native meeting microphone and camera controls, plus audio-only answer, decline and leave-call actions designed to target Teams even while another application is in the foreground. Teams meeting mute is separate from Windows microphone mute.
+- **Spotify:** Redesigned media widget with a responsive layout that adapts to the selected tile dimensions.
+- **Outlook / Microsoft 365 calendar:** Connect a calendar using read-only delegated access. View and scroll through today's remaining meetings, join directly from each eligible event, and keep in-progress meetings visible until they end. See [Outlook setup](docs/app-views.md#outlook-calendar-on-deck-keys-and-dashboard).
+- **Regional display preferences:** Explicit 12-hour or 24-hour clock selection, profile-locale formatting, and Fahrenheit or Celsius weather units.
+
+**World Monitor and live information**
+- **Dedicated dashboard:** A configurable view inspired by [World Monitor](https://github.com/tackdetack/worldmonitor), bringing stocks, sports scores, news and live television together.
+- **Market watch:** Up to 24 stock symbols and six separate currency pairs, sortable by watchlist order, company name, ticker or percentage performance. Inline sparklines show available price history, and tapping a ticker opens a Google stock search. Optional price alerts use received quotes, which may be delayed.
+- **Sports scores:** Configurable NFL, NBA, MLB and NHL scoreboards.
+- **News feeds:** Combine multiple RSS and Atom feeds into one chronological stream, with the source agency appended to each headline and links to the original articles.
+- **Live TV:** Bloomberg and configurable YouTube channels, with touch-friendly channel selection, inline playback where permitted, and a browser fallback. Live TV can also be placed and resized as a normal deck widget.
+- **Standalone widgets:** Add stock watchlists, sports scores, world news and Live TV directly to custom pages or compatible sidebar layouts.
+- **Integration settings:** Dedicated World Monitor, market data and weather, custom data source, and integration setup sections. Configure up to 12 read-only JSON/RSS sources through a graphical editor. See the [command center guide](docs/command-center.md).
+
+### In development
+
+- [AmbientHQ-inspired sports scoreboard](https://github.com/tackdetack/lastra-deck/pull/14): Expanded league coverage, team logos, live/upcoming/final game states, favorites, alerts, and alternating scores and sports news. This redesign is pending merge and is not yet included in the main branch.
+
+### Install this fork on Windows
+
+Use the [Build Windows fork installer](https://github.com/tackdetack/lastra-deck/actions/workflows/fork-windows.yml) workflow in this repository. Select **Run workflow** on the `main` branch, then download the installer artifact and SHA-256 checksum from the completed run. The installer is unsigned, uses a fork-specific version, and points its update feed to this fork.
+
+The original project, its documentation and MIT license are retained below. The upstream installer links in the original documentation do not include these fork-specific additions. Live services depend on provider availability, and some native Windows integrations may require additional configuration or device testing.
+
+---
+
 Lastra turns the **CORSAIR XENEON EDGE** into a touchscreen macro deck for Windows 10 and 11. It follows the foreground app, runs shortcuts and macros, and puts the Windows mixer, media controls, and system telemetry within reach. It runs on Electron and works while iCUE is closed.
 
 The Deck and automatic shortcut profiles also have an experimental Linux mode for X11, GNOME, KDE Plasma, and Hyprland. Linux x86-64 builds ship as a `.deb` and AppImage. [Linux setup](docs/linux-deck.md)
